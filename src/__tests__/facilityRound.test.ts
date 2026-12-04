@@ -289,6 +289,41 @@ describe('写真の参照', () => {
     expect(r.photos).toHaveLength(2);
   });
 
+  describe('部署の写真（項目なし）', () => {
+    const departmentPhoto = (patch: Partial<RoundPhotoRef> = {}): RoundPhotoRef => {
+      const ref = photo(patch);
+      delete ref.itemId;
+      return ref;
+    };
+
+    it('× が 1 つも無い部署にも足せて、項目のキーを持たない', () => {
+      const r = addPhotoRef(round(), departmentPhoto());
+      expect(r.photos).toEqual([departmentPhoto()]);
+      expect(r.photos[0]).not.toHaveProperty('itemId');
+    });
+
+    it('ラウンドに無い部署には足さない', () => {
+      const r = round();
+      expect(addPhotoRef(r, departmentPhoto({ department: '無い部署' }))).toBe(r);
+    });
+
+    it('同じ id の参照は足さない（項目の写真と id が同じでも）', () => {
+      const r = addPhotoRef(ngRound(), photo());
+      expect(addPhotoRef(r, departmentPhoto())).toBe(r);
+    });
+
+    it('どの項目の写真にも数えず、○ × を固定しない', () => {
+      const r = addPhotoRef(round(), departmentPhoto());
+      expect(hasPhotos(r, '3階東', 'h1')).toBe(false);
+      expect(markOf(setMark(r, '3階東', 'h1', 'ok'), '3階東', 'h1')).toBe('ok');
+    });
+
+    it('id で消せる', () => {
+      const r = addPhotoRef(round(), departmentPhoto());
+      expect(removePhotoRef(r, 'p1').photos).toEqual([]);
+    });
+  });
+
   it('hasPhotos は部署と項目の両方で判定する', () => {
     const r = addPhotoRef(ngRound(), photo());
     expect(hasPhotos(r, '3階東', 'h3')).toBe(false);

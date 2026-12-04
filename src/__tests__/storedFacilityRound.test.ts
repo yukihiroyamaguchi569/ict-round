@@ -22,6 +22,20 @@ function stored() {
 
 const photoPatch = (photo: Record<string, unknown>) => ({ photos: [{ ...stored().photos[1], ...photo }] });
 
+describe('部署の写真（itemId なし）', () => {
+  it('itemId の無い写真は部署の写真として読み、itemId のキーを作らない', () => {
+    const departmentPhoto = { id: 'p3', department: '3階東', comment: '廊下', takenAt: '2026-11-18T01:07:00.000Z' };
+    const parsed = parseStoredRound({ ...stored(), photos: [stored().photos[0], departmentPhoto] });
+    expect(parsed?.photos).toEqual([stored().photos[0], departmentPhoto]);
+    expect(parsed?.photos[1]).not.toHaveProperty('itemId');
+  });
+
+  it('itemId が undefined のキーでも同じ', () => {
+    const parsed = parseStoredRound({ ...stored(), ...photoPatch({ itemId: undefined }) });
+    expect(parsed?.photos[0]).not.toHaveProperty('itemId');
+  });
+});
+
 describe('parseStoredRound', () => {
   it('正しい形ならそのまま読み戻す', () => {
     expect(parseStoredRound(stored())).toEqual(stored());
@@ -112,7 +126,8 @@ describe('parseStoredRound', () => {
     ['写真が null', { photos: [null] }],
     ['写真の id が無い', photoPatch({ id: undefined })],
     ['写真の department が数値', photoPatch({ department: 1 })],
-    ['写真の itemId が無い', photoPatch({ itemId: undefined })],
+    ['写真の itemId が null', photoPatch({ itemId: null })],
+    ['写真の itemId が数値', photoPatch({ itemId: 1 })],
     ['写真の comment が null', photoPatch({ comment: null })],
     ['写真の takenAt が無い', photoPatch({ takenAt: undefined })],
   ])('%s なら null', (_label, patch) => {
