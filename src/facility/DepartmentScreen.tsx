@@ -22,19 +22,20 @@ interface Props {
   onOpen: (department: string) => void;
   /** Photo id -> image; null while the images are being read. */
   photoData: Record<string, string> | null;
-  /** Opens the add-photo screen for an item marked ×. */
-  onAddPhoto: (itemId: string) => void;
+  /** Opens the add-photo screen for an item marked ×, or without an item for a photo of the department itself. */
+  onAddPhoto: (itemId?: string) => void;
   onDeletePhoto: (photoId: string) => void;
   /** Told when the delete confirmation opens and closes, so the whole screen behind it can be made inert. */
   onModalChange: (open: boolean) => void;
 }
 
-/** One department: its applicable items with ○ / × and the photos of × items, and the way to the previous and next departments. */
+/** One department: its own photos, its applicable items with ○ / × and the photos of × items, and the way to the previous and next departments. */
 // eslint-disable-next-line max-lines-per-function -- mostly JSX markup of the department's cards; the logic is in facilityRound and the hooks
 export default function DepartmentScreen({ round, department, onMark, onComment, onOpen, photoData, onAddPhoto, onDeletePhoto, onModalChange }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [pendingDelete, setPendingDelete] = useState<RoundPhotoRef | null>(null);
   const items = applicableItems(round, department);
+  const departmentPhotos = round.photos.filter((p) => p.department === department && p.itemId === undefined);
   const progress = departmentProgress(round, department);
   const index = round.departments.findIndex((d) => d.name === department);
   const previous = round.departments[index - 1]?.name;
@@ -77,6 +78,21 @@ export default function DepartmentScreen({ round, department, onMark, onComment,
             記入済み {progress.marked} / {progress.total}
           </p>
         </div>
+
+        <section aria-labelledby="department-photos-title" className="card p-5">
+          <h3 id="department-photos-title" className="text-sm font-extrabold text-text">
+            部署の写真
+          </h3>
+          <p className="text-sm text-text-muted mt-1">項目に関係のない気づきも、写真で残せます。</p>
+          <ItemPhotos
+            itemText={department}
+            photos={departmentPhotos}
+            photoData={photoData}
+            onAdd={() => onAddPhoto()}
+            addLabel="部署の写真を追加"
+            onDelete={askDelete}
+          />
+        </section>
 
         {items.length === 0 ? (
           <p className="card p-5 text-sm text-text-muted">この部署に当てはまる項目はありません。</p>

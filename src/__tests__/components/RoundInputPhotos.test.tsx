@@ -218,6 +218,69 @@ describe('RoundInputScreen photos', () => {
     await waitFor(async () => expect((await stored()).round.photos).toHaveLength(1));
   });
 
+  describe('photos of the department itself', () => {
+    const departmentRef = (id: string, comment = ''): RoundPhotoRef => {
+      const photo = ref(id, comment);
+      delete photo.itemId;
+      return photo;
+    };
+
+    it('offers "部署の写真を追加" above the items, even when no item is marked ×', async () => {
+      await seed({ ...round(), marks: {} });
+      render(
+        <ThemeProvider>
+          <RoundInputScreen roster={null} roundId="r1" onBack={vi.fn()} />
+        </ThemeProvider>
+      );
+      await userEvent.setup().click(await screen.findByRole('button', { name: /3東/ }));
+      const section = screen.getByRole('region', { name: '部署の写真' });
+      const add = within(section).getByRole('button', { name: '部署の写真を追加' });
+      expect(screen.queryByRole('button', { name: '写真を追加' })).not.toBeInTheDocument();
+      // Before the first item.
+      expect(add.compareDocumentPosition(screen.getByText(NG_ITEM)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('adds a photo without an item from the add-photo screen, which names the department only', async () => {
+      const { user, container } = await openDepartment();
+      await user.click(screen.getByRole('button', { name: '部署の写真を追加' }));
+      expect(screen.getByRole('heading', { name: '写真を追加' })).toHaveFocus();
+      expect(screen.getByText('3東')).toBeInTheDocument();
+      expect(screen.queryByText(new RegExp(NG_ITEM))).not.toBeInTheDocument();
+
+      const gallery = container.querySelector<HTMLInputElement>('input[type="file"]:not([capture])');
+      if (!gallery) throw new Error('no gallery input');
+      await user.upload(gallery, new File(['x'], 'a.jpg', { type: 'image/jpeg' }));
+      await user.type(screen.getByLabelText('コメント'), '廊下に段ボール');
+      await user.click(await screen.findByRole('button', { name: '追加する' }));
+
+      const list = await screen.findByRole('list', { name: '3東 の写真' });
+      expect(within(screen.getByRole('region', { name: '部署の写真' })).getByText('廊下に段ボール')).toBeInTheDocument();
+      await waitFor(() => expect(list.querySelector('img')).toHaveAttribute('src', PICKED));
+      await waitFor(async () => {
+        const { round: saved, images } = await stored();
+        expect(saved.photos).toEqual([expect.objectContaining({ department: '3東', comment: '廊下に段ボール' })]);
+        expect(saved.photos[0]).not.toHaveProperty('itemId');
+        expect(images).toEqual([expect.objectContaining({ id: saved.photos[0].id, dataUrl: PICKED })]);
+      });
+    });
+
+    it('lists them apart from the item photos and does not lock any ○ / ×', async () => {
+      await openDepartment([departmentRef('d1', '廊下')], [{ id: 'd1', dataUrl: IMAGE }]);
+      expect(within(await screen.findByRole('list', { name: '3東 の写真' })).getByText('廊下')).toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: `${NG_ITEM} の写真` })).not.toBeInTheDocument();
+      for (const button of within(screen.getByRole('group', { name: NG_ITEM })).getAllByRole('button')) expect(button).toBeEnabled();
+      expect(screen.queryByText('写真を消すと変えられます')).not.toBeInTheDocument();
+    });
+
+    it('deletes one after the confirmation, image included', async () => {
+      const { user } = await openDepartment([departmentRef('d1')], [{ id: 'd1', dataUrl: IMAGE }]);
+      await user.click(screen.getByRole('button', { name: '写真 1 を削除' }));
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '削除する' }));
+      expect(screen.queryByRole('list', { name: '3東 の写真' })).not.toBeInTheDocument();
+      await waitFor(async () => expect(await stored()).toEqual({ round: expect.objectContaining({ photos: [] }), images: [] }));
+    });
+  });
+
   it('goes back to the department without adding when cancelled', async () => {
     const { user } = await openDepartment();
     await user.click(screen.getByRole('button', { name: '写真を追加' }));
