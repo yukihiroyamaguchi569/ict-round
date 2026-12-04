@@ -139,14 +139,19 @@ function buildMarkTable(round: FacilityRound, departments: FacilityDepartment[],
       ...departments.map((d) => headerCell(d.name, deptW, clr)),
     ],
   });
-  const itemRows = round.items.map((item, i) => new TableRow({
-    cantSplit: true,
-    children: [
-      cell(NUMBER_COL_W, [textParagraph(String(i + 1), { center: true, color: clr.text })]),
-      cell(itemW, [textParagraph(item.text, { color: clr.text })]),
-      ...departments.map((d) => markCell(cellState(round, d, item), deptW)),
-    ],
-  }));
+  // An item no department of this table is checked on is left out; the others keep their number in the theme.
+  const itemRows = round.items.flatMap((item, i) => {
+    const states = departments.map((d) => cellState(round, d, item));
+    if (states.every((state) => state === 'notApplicable')) return [];
+    return [new TableRow({
+      cantSplit: true,
+      children: [
+        cell(NUMBER_COL_W, [textParagraph(String(i + 1), { center: true, color: clr.text })]),
+        cell(itemW, [textParagraph(item.text, { color: clr.text })]),
+        ...states.map((state) => markCell(state, deptW)),
+      ],
+    })];
+  });
   const complianceRow = new TableRow({
     cantSplit: true,
     children: [
