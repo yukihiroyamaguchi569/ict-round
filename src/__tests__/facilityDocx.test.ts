@@ -117,6 +117,50 @@ describe('buildFacilityDocxBlob', () => {
     expect(xml.split(`w:fill="${NOT_APPLICABLE_FILL}"`).length - 1).toBe(2 + 1);
   });
 
+  it('表のどの部署にも対象外の項目は行ごと省き、残る項目の番号はテーマの通し番号のままにする', async () => {
+    // Only the 外来 department: i2 (病棟 only) has no department to be checked on.
+    const xml = await documentXml(await buildFacilityDocxBlob(round({ departments: [{ name: 'C外来', group: '外来' }], photos: [] }), {}));
+    const t = texts(xml);
+    expect(t).toContain('消毒剤がある');
+    expect(t).not.toContain('手袋が補充されている');
+    expect(t).toContain('掲示がある');
+    expect(t).toContain('1');
+    expect(t).not.toContain('2');
+    expect(t).toContain('3');
+    // No grey cell is left in the table; the one in the legend stays.
+    expect(xml.match(new RegExp(`w:fill="${NOT_APPLICABLE_FILL}"`, 'g')) ?? []).toHaveLength(1);
+  });
+
+  it('一部の部署だけが対象外の項目は、灰色のマスのまま行を残す', async () => {
+    const t = texts(await documentXml(await buildFacilityDocxBlob(round(), {})));
+    expect(t).toContain('手袋が補充されている');
+    expect(t).toContain('掲示がある');
+  });
+
+  it('表を分けたときは、表ごとに対象外の行を省く', async () => {
+    const wards = departments(FACILITY_TABLE_DEPT_MAX, '病棟', 'W');
+    const xml = await documentXml(await buildFacilityDocxBlob(round({
+      departments: [...wards, { name: 'C外来', group: '外来' }], marks: {}, departmentComments: {}, photos: [],
+    }), {}));
+    const [wardTable = '', outpatientTable = ''] = xml.match(/<w:tbl>.*?<\/w:tbl>/gs) ?? [];
+    expect(texts(wardTable)).toContain('手袋が補充されている');
+    expect(texts(outpatientTable)).not.toContain('手袋が補充されている');
+    expect(texts(outpatientTable)).toContain('消毒剤がある');
+  });
+
+  it('全項目が対象外の表も省かず、見出しと遵守率の行だけを出す', async () => {
+    const xml = await documentXml(await buildFacilityDocxBlob(round({
+      items: [{ id: 'i2', text: '手袋が補充されている', targetGroups: ['病棟'], excludedDepartments: [] }],
+      departments: [{ name: 'C外来', group: '外来' }], photos: [],
+    }), {}));
+    expect(tableCount(xml)).toBe(1);
+    const t = texts(xml);
+    expect(t).toContain('C外来');
+    expect(t).not.toContain('手袋が補充されている');
+    expect(t).toContain('遵守率');
+    expect(t).toContain('－');
+  });
+
   it('最後の行に部署ごとの遵守率を出す（印が無ければ「－」）', async () => {
     const t = texts(await documentXml(await buildFacilityDocxBlob(round(), {})));
     const rateIndex = t.indexOf('遵守率');
