@@ -2,17 +2,19 @@ import type { RoundPhotoRef } from './facilityRound';
 import { formatStartedAt } from './dateTimeLocal';
 
 interface Props {
+  /** What the photos are of (an item's text, or the department), for the list's accessible name. */
   itemText: string;
   photos: RoundPhotoRef[];
   /** Photo id -> image; null while the images are being read. */
   photoData: Record<string, string> | null;
-  /** Shows the "add photo" button; given only for a cell marked ×. */
+  /** Shows the "add photo" button; given for a cell marked ×, and for the department's own photos. */
   onAdd?: () => void;
+  addLabel?: string;
   onDelete: (photo: RoundPhotoRef) => void;
 }
 
-/** The "add photo" button of an × cell and the photos already on it, each with its comment and a delete button. */
-export default function ItemPhotos({ itemText, photos, photoData, onAdd, onDelete }: Props) {
+/** The "add photo" button of an × cell (or of the department) and the photos already there, each with its comment and a delete button. */
+export default function ItemPhotos({ itemText, photos, photoData, onAdd, addLabel = '写真を追加', onDelete }: Props) {
   return (
     <div className="mt-3 space-y-3">
       {photos.length > 0 && (
@@ -38,7 +40,7 @@ export default function ItemPhotos({ itemText, photos, photoData, onAdd, onDelet
       )}
       {onAdd && (
         <button type="button" onClick={onAdd} className="btn-primary w-full py-3 text-sm font-bold">
-          写真を追加
+          {addLabel}
         </button>
       )}
     </div>

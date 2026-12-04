@@ -58,7 +58,7 @@ interface RoundPhotosDeps {
 }
 
 /**
- * Photos of × cells. The image is stored apart from the round; the round holds only the reference.
+ * Photos of × cells and of departments themselves. The image is stored apart from the round; the round holds only the reference.
  * Adding stores the image first and adds the reference only when that worked. Removing drops the
  * reference, and deletes the image once the round without it has been saved.
  */
@@ -83,7 +83,7 @@ export function useRoundPhotos({ roundId, ready, dbRef, latestRef, change, enque
 
   /** Resolves to null when the photo was added, or to the message to show when its image could not be stored. */
   const addPhoto = useCallback(
-    async (department: string, itemId: string, photo: Photo): Promise<string | null> => {
+    async (department: string, itemId: string | undefined, photo: Photo): Promise<string | null> => {
       const target = dbRef.current;
       const current = latestRef.current;
       if (!target || !current) return PHOTO_SAVE_ERROR_MESSAGE;
@@ -93,7 +93,8 @@ export function useRoundPhotos({ roundId, ready, dbRef, latestRef, change, enque
       const ref = {
         id: photo.id,
         department,
-        itemId,
+        // Left out for a photo of the department itself.
+        ...(itemId === undefined ? {} : { itemId }),
         comment: photo.comment,
         takenAt: new Date().toISOString(),
         width: photo.width,

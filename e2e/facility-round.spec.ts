@@ -125,6 +125,44 @@ test('部署のコメントと総評、参加者を入れると、ホームに�
   await expect(members.first()).toBeChecked();
 });
 
+test('× を付けていない部署でも部署の写真を撮れ、再読み込みして開き直しても残り、○ × は変えられる', async ({ page }) => {
+  await page.goto('/facility.html');
+  await openFacilitySettings(page);
+  await page.locator('input[type="file"]').setInputFiles(TEMPLATE);
+  await expect(page.getByRole('heading', { name: '部署グループと部署（4 グループ・11 部署）' })).toBeVisible();
+  await page.getByRole('button', { name: 'ホームへ戻る' }).click();
+
+  await page.getByRole('button', { name: 'ラウンドを始める' }).click();
+  await page.getByLabel('日時').fill('2026-11-20T14:30');
+  await page.getByRole('radio', { name: /環境整備/ }).check();
+  await page.getByRole('button', { name: '始める', exact: true }).click();
+  await page.getByRole('button', { name: /^3東/ }).click();
+
+  // No item is marked, so the only way to add a photo is the department's own button.
+  await expect(page.getByRole('button', { name: '写真を追加', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: '部署の写真を追加' }).click();
+  await pickGalleryPhoto(page);
+  await page.getByLabel('コメント').fill('廊下に段ボール');
+  await page.getByRole('button', { name: '追加する' }).click();
+
+  const photos = page.getByRole('list', { name: '3東 の写真' });
+  await expect(photos.getByText('廊下に段ボール')).toBeVisible();
+  await expect(photos.locator('img')).toHaveAttribute('src', /^data:image\//);
+
+  await page.getByRole('button', { name: '部署の一覧へ戻る' }).click();
+  await page.getByRole('button', { name: 'ホームへ戻る' }).click();
+  await expect(page.getByRole('region', { name: 'この端末のラウンド' })).toBeVisible();
+  await page.reload();
+
+  await page.getByRole('button', { name: '2026/11/20 14:30 環境整備 を開く' }).click();
+  await page.getByRole('button', { name: /^3東/ }).click();
+  await expect(photos.getByText('廊下に段ボール')).toBeVisible();
+  // A department photo locks no mark.
+  const marks = page.getByRole('group', { name: /高頻度接触面/ });
+  await marks.getByRole('button', { name: '○' }).click();
+  await expect(marks.getByRole('button', { name: '○' })).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('× の項目に写真を付けると、再読み込みして開き直しても残り、削除で消える', async ({ page }) => {
   await page.goto('/facility.html');
   await openFacilitySettings(page);
@@ -140,7 +178,7 @@ test('× の項目に写真を付けると、再読み込みして開き直し�
 
   const marks = page.getByRole('group', { name: /高頻度接触面/ });
   await marks.getByRole('button', { name: '×' }).click();
-  await page.getByRole('button', { name: '写真を追加' }).click();
+  await page.getByRole('button', { name: '写真を追加', exact: true }).click();
   await expect(page.getByText(/^3東：高頻度接触面/)).toBeVisible();
   await pickGalleryPhoto(page);
   await page.getByLabel('コメント').fill('ドアノブに汚れ');
@@ -255,7 +293,7 @@ test('ほかの端末で書き出した帳票を取り込むと、部署・食�
   await startEnvironmentRound(pageB, '外来B');
   await pageB.getByRole('button', { name: /^3東/ }).click();
   await pageB.getByRole('group', { name: touch }).getByRole('button', { name: '×' }).click();
-  await pageB.getByRole('button', { name: '写真を追加' }).click();
+  await pageB.getByRole('button', { name: '写真を追加', exact: true }).click();
   await pickGalleryPhoto(pageB);
   await pageB.getByLabel('コメント').fill('ドアノブに汚れ');
   await pageB.getByRole('button', { name: '追加する' }).click();

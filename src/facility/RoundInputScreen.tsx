@@ -121,7 +121,8 @@ function RoundHeader({ subtitle, inList, onLeave, leaveDisabled, onList }: Round
 
 interface PhotoFor {
   department: string;
-  itemId: string;
+  /** None for a photo of the department itself. */
+  itemId?: string;
 }
 
 /**
@@ -140,7 +141,7 @@ function usePhotoViews() {
     scrollBack.current = null;
   }, [photoFor]);
 
-  const openPhoto = (department: string, itemId: string) => {
+  const openPhoto = (department: string, itemId?: string) => {
     scrollBack.current = window.scrollY;
     setPhotoFor({ department, itemId });
   };
@@ -174,7 +175,7 @@ interface OpenViewProps {
   round: FacilityRound;
   roster: FacilityMember[] | null;
   actions: RoundInputActions;
-  onAddPhoto: (department: string, itemId: string) => void;
+  onAddPhoto: (department: string, itemId?: string) => void;
   onModalChange: (open: boolean) => void;
   onOpen: (department: string) => void;
 }
