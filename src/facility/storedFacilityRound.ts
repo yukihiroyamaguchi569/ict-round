@@ -54,12 +54,18 @@ function parseDepartmentMarks(value: unknown): Record<string, Mark> | null {
   return parseRecord(value, parseMark);
 }
 
+function isOptionalString(value: unknown): value is string | undefined {
+  return value === undefined || typeof value === 'string';
+}
+
 function parsePhotoRef(value: unknown): RoundPhotoRef | null {
   if (!isRecord(value)) return null;
   const { id, department, itemId, comment, takenAt, width, height } = value;
-  if (typeof id !== 'string' || typeof department !== 'string' || typeof itemId !== 'string') return null;
+  if (typeof id !== 'string' || typeof department !== 'string' || !isOptionalString(itemId)) return null;
   if (typeof comment !== 'string' || typeof takenAt !== 'string') return null;
-  const ref: RoundPhotoRef = { id, department, itemId, comment, takenAt };
+  const ref: RoundPhotoRef = { id, department, comment, takenAt };
+  // No item: a photo of the department itself.
+  if (itemId !== undefined) ref.itemId = itemId;
   if (typeof width === 'number') ref.width = width;
   if (typeof height === 'number') ref.height = height;
   return ref;

@@ -109,19 +109,31 @@ class CellMerger {
     }
   }
 
-  /** Photos whose id is new here, on cells that exist and apply here; their cells become ×. */
+  /**
+   * Photos whose id is new here: those of a cell that exists and applies here (the cell becomes ×),
+   * and those of a department itself that the other device visited.
+   */
   mergePhotos(): RoundPhotoRef[] {
     const ids = new Set(this.base.photos.map((p) => p.id));
     const added: RoundPhotoRef[] = [];
     for (const photo of this.incoming.photos) {
       if (ids.has(photo.id)) continue;
-      const target = this.locate(photo.department, photo.itemId);
-      if (!target) continue;
-      this.putMark(target.department.name, target.item, 'ng');
+      const merged = this.placePhoto(photo);
+      if (!merged) continue;
       ids.add(photo.id);
-      added.push({ ...photo, itemId: target.item.id });
+      added.push(merged);
     }
     return added;
+  }
+
+  private placePhoto(photo: RoundPhotoRef): RoundPhotoRef | null {
+    if (photo.itemId === undefined) {
+      return this.incoming.departments.some((d) => d.name === photo.department) ? { ...photo } : null;
+    }
+    const target = this.locate(photo.department, photo.itemId);
+    if (!target) return null;
+    this.putMark(target.department.name, target.item, 'ng');
+    return { ...photo, itemId: target.item.id };
   }
 
   marks(): Record<string, Record<string, Mark>> {

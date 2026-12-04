@@ -3,11 +3,14 @@ import type { FacilityDepartment, FacilityMember, FacilitySettings, ThemeItem } 
 /** A cell's result: ○ or ×. A cell without a mark is "not checked"; "not applicable" is derived, never stored. */
 export type Mark = 'ok' | 'ng';
 
-/** A photo on an × cell. The image itself (dataUrl) is stored separately under `id`. */
+/**
+ * A photo of a department: on an × cell when it has `itemId`, otherwise of the department itself
+ * (something noticed apart from the items). The image itself (dataUrl) is stored separately under `id`.
+ */
 export interface RoundPhotoRef {
   id: string;
   department: string;
-  itemId: string;
+  itemId?: string;
   comment: string;
   takenAt: string;
   width?: number;
@@ -159,10 +162,17 @@ export function memberChoices(roster: FacilityMember[] | null, chosen: FacilityM
   return [...base, ...chosen.filter((m) => !names.has(m.name))];
 }
 
-/** Adds a photo reference only to an applicable cell marked ×; a reference whose id is already present is ignored. */
+/**
+ * Adds a photo reference: with an item, only to an applicable cell marked ×; without one, to a department
+ * of the round. A reference whose id is already present is ignored.
+ */
 export function addPhotoRef(round: FacilityRound, ref: RoundPhotoRef): FacilityRound {
-  if (!isApplicableCell(round, ref.department, ref.itemId)) return round;
-  if (markOf(round, ref.department, ref.itemId) !== 'ng') return round;
+  if (ref.itemId === undefined) {
+    if (!findDepartment(round, ref.department)) return round;
+  } else {
+    if (!isApplicableCell(round, ref.department, ref.itemId)) return round;
+    if (markOf(round, ref.department, ref.itemId) !== 'ng') return round;
+  }
   if (round.photos.some((p) => p.id === ref.id)) return round;
   return { ...round, photos: [...round.photos, { ...ref }] };
 }

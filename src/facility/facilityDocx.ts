@@ -227,16 +227,22 @@ function buildComments(round: FacilityRound, clr: DocxColors): Paragraph[] {
   ];
 }
 
-/** × photos in department order, then item order, labelled with the department only; photos without an image are skipped. */
+/**
+ * Photos in department order: the department's own photos first, then its × photos in item order,
+ * each labelled with the department only; photos without an image are skipped.
+ */
 export function facilityPhotoEntries(round: FacilityRound, photoDataUrls: Record<string, string>): PhotoEntry[] {
-  return round.departments.flatMap((d) => round.items.flatMap((item) =>
-    round.photos
-      .filter((p) => p.department === d.name && p.itemId === item.id && Object.hasOwn(photoDataUrls, p.id))
-      .map((p) => ({
-        label: d.name,
-        photo: { id: p.id, dataUrl: photoDataUrls[p.id], comment: p.comment, timestamp: p.takenAt, width: p.width, height: p.height },
-      }))
-  ));
+  return round.departments.flatMap((d) => {
+    const ofDepartment = round.photos.filter((p) => p.department === d.name);
+    const ordered = [
+      ...ofDepartment.filter((p) => p.itemId === undefined),
+      ...round.items.flatMap((item) => ofDepartment.filter((p) => p.itemId === item.id)),
+    ];
+    return ordered.filter((p) => Object.hasOwn(photoDataUrls, p.id)).map((p) => ({
+      label: d.name,
+      photo: { id: p.id, dataUrl: photoDataUrls[p.id], comment: p.comment, timestamp: p.takenAt, width: p.width, height: p.height },
+    }));
+  });
 }
 
 /** The report of one all-department round: A4 landscape, header, mark tables, comments, overall comment, photos. */

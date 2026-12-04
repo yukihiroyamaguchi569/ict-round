@@ -317,6 +317,28 @@ describe('facilityPhotoEntries', () => {
     expect(entries[1].photo).toEqual({ id: 'a3', dataUrl: PIXEL, comment: 'a3', timestamp: 't', width: 4, height: 3 });
   });
 
+  it('部署の写真（項目なし）は、その部署の項目の写真より前に出す', () => {
+    const r = round({
+      photos: [
+        { id: 'a3', department: 'A病棟', itemId: 'i3', comment: '', takenAt: 't' },
+        { id: 'bd', department: 'B病棟', comment: '', takenAt: 't' },
+        { id: 'ad2', department: 'A病棟', comment: '廊下', takenAt: 't' },
+        { id: 'ad1', department: 'A病棟', comment: '', takenAt: 't' },
+      ],
+    });
+    const entries = facilityPhotoEntries(r, { a3: PIXEL, bd: PIXEL, ad1: PIXEL, ad2: PIXEL });
+    expect(entries.map((e) => e.photo.id)).toEqual(['ad2', 'ad1', 'a3', 'bd']);
+    expect(entries.map((e) => e.label)).toEqual(['A病棟', 'A病棟', 'A病棟', 'B病棟']);
+  });
+
+  it('× が無くても、部署の写真があれば写真の節を出す', async () => {
+    const r = round({ marks: {}, photos: [{ id: 'd1', department: 'C外来', comment: '待合の掲示', takenAt: 't' }] });
+    const ps = paragraphs(await documentXml(await buildFacilityDocxBlob(r, { d1: PIXEL })));
+    const photoSection = ps.slice(ps.indexOf('写真') + 1);
+    expect(photoSection).toContain('C外来');
+    expect(photoSection).toContain('待合の掲示');
+  });
+
   it('"__proto__" のような ID でも Object.prototype を本体と見なさない', () => {
     const r = round({ photos: [{ id: 'toString', department: 'A病棟', itemId: 'i1', comment: '', takenAt: 't' }] });
     expect(facilityPhotoEntries(r, {})).toEqual([]);

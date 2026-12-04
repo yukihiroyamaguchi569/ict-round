@@ -228,6 +228,55 @@ describe('mergeFacilityRounds', () => {
     expect(newPhotoIds).toEqual([]);
   });
 
+  describe('photos of a department itself (no item)', () => {
+    const departmentPhoto = (patch: Partial<RoundPhotoRef> = {}): RoundPhotoRef => {
+      const ref = photo(patch);
+      delete ref.itemId;
+      return ref;
+    };
+
+    it('adds them without an item and without touching any mark', () => {
+      const incoming = incomingRound({ photos: [departmentPhoto({ width: 640, height: 480 })] });
+      const { round, newPhotoIds, report } = merged(mergeFacilityRounds(baseRound(), incoming));
+      expect(round.photos).toEqual([departmentPhoto({ width: 640, height: 480 })]);
+      expect(round.photos[0]).not.toHaveProperty('itemId');
+      expect(round.marks).toEqual({});
+      expect(newPhotoIds).toEqual(['p1']);
+      expect(report).toMatchObject({ addedPhotos: 1, conflicts: [], unknownItems: [], notApplicableCells: 0 });
+    });
+
+    it('adds those of a department only the other device visited, with the department', () => {
+      const incoming = incomingRound({ photos: [departmentPhoto({ department: '内科外来' })] });
+      const { round, report } = merged(mergeFacilityRounds(baseRound(), incoming));
+      expect(round.departments.map((d) => d.name)).toContain('内科外来');
+      expect(round.photos).toEqual([departmentPhoto({ department: '内科外来' })]);
+      expect(report.addedPhotos).toBe(1);
+    });
+
+    it('ignores those of a department the other round does not hold', () => {
+      const incoming = incomingRound({ photos: [departmentPhoto({ department: '3階西' }), departmentPhoto({ id: 'p2', department: '無い部署' })] });
+      const { round, newPhotoIds } = merged(mergeFacilityRounds(baseRound(), incoming));
+      expect(round.photos).toEqual([]);
+      expect(newPhotoIds).toEqual([]);
+    });
+
+    it('does not add one whose id is already here, and merging twice adds nothing more', () => {
+      const incoming = incomingRound({ photos: [departmentPhoto(), departmentPhoto()] });
+      const once = merged(mergeFacilityRounds(baseRound(), incoming));
+      expect(once.round.photos).toHaveLength(1);
+      const twice = merged(mergeFacilityRounds(once.round, incoming));
+      expect(twice.round).toEqual(once.round);
+      expect(twice.newPhotoIds).toEqual([]);
+    });
+
+    it('keeps this round department photos and reads back through parseStoredRound unchanged', () => {
+      const base = baseRound({ photos: [departmentPhoto({ id: 'mine' })] });
+      const { round } = merged(mergeFacilityRounds(base, incomingRound({ photos: [departmentPhoto()] })));
+      expect(round.photos.map((p) => p.id)).toEqual(['mine', 'p1']);
+      expect(parseStoredRound(structuredClone(round))).toEqual(round);
+    });
+  });
+
   it('reports every conflicting cell', () => {
     const base = baseRound({ marks: { '3階東': { a1: 'ok', a2: 'ng' } } });
     const incoming = incomingRound({ marks: { '3階東': { b1: 'ng', b2: 'ok' } } });
