@@ -222,13 +222,13 @@ function buildComments(round: FacilityRound, clr: DocxColors): Paragraph[] {
   ];
 }
 
-/** × photos in department order, then item order; photos without an image are skipped. */
+/** × photos in department order, then item order, labelled with the department only; photos without an image are skipped. */
 export function facilityPhotoEntries(round: FacilityRound, photoDataUrls: Record<string, string>): PhotoEntry[] {
   return round.departments.flatMap((d) => round.items.flatMap((item) =>
     round.photos
       .filter((p) => p.department === d.name && p.itemId === item.id && Object.hasOwn(photoDataUrls, p.id))
       .map((p) => ({
-        label: `${d.name}：${item.text}`,
+        label: d.name,
         photo: { id: p.id, dataUrl: photoDataUrls[p.id], comment: p.comment, timestamp: p.takenAt, width: p.width, height: p.height },
       }))
   ));

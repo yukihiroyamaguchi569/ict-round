@@ -170,15 +170,17 @@ describe('buildFacilityDocxBlob', () => {
     expect([...photoTable.matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].map(([, w]) => Number(w))).toEqual([4653, 4653, 4652]);
   });
 
-  it('写真は本体のあるものだけ、ラベル「部署名：項目の文」とコメントを付けて表のあとに出す', async () => {
+  it('写真は本体のあるものだけ、部署名だけのラベル（項目の文なし）とコメントを付けて表のあとに出す', async () => {
     const blob = await buildFacilityDocxBlob(round(), { p1: PIXEL });
     const zip = await readZip(blob);
     expect(Object.keys(zip.files).filter((p) => p.startsWith('word/media/') && !zip.files[p].dir)).toHaveLength(1);
     const ps = paragraphs(await documentXml(blob));
     expect(ps.indexOf('写真')).toBeGreaterThan(ps.indexOf('総評'));
-    expect(ps).toContain('A病棟：掲示がある');
-    expect(ps).toContain('剥がれていた');
-    expect(ps).not.toContain('B病棟：消毒剤がある');
+    const photoSection = ps.slice(ps.indexOf('写真') + 1);
+    expect(photoSection).toContain('A病棟');
+    expect(photoSection).toContain('剥がれていた');
+    expect(photoSection).not.toContain('B病棟');
+    expect(photoSection.some((text) => text.includes('掲示がある') || text.includes('消毒剤がある'))).toBe(false);
   });
 
   it('節の見出しは次の段落と同じページに置く（写真の見出しだけがページの末尾に残らない）', async () => {
@@ -267,7 +269,7 @@ describe('facilityPhotoEntries', () => {
       ],
     });
     const entries = facilityPhotoEntries(r, { a1: PIXEL, a3: PIXEL, b: PIXEL });
-    expect(entries.map((e) => e.label)).toEqual(['A病棟：消毒剤がある', 'A病棟：掲示がある', 'B病棟：消毒剤がある']);
+    expect(entries.map((e) => e.label)).toEqual(['A病棟', 'A病棟', 'B病棟']);
     expect(entries[1].photo).toEqual({ id: 'a3', dataUrl: PIXEL, comment: 'a3', timestamp: 't', width: 4, height: 3 });
   });
 
