@@ -110,6 +110,44 @@ describe('sendChecklist: share sheet available', () => {
   });
 });
 
+describe('sendChecklist: tapped again while the share sheet is open', () => {
+  it('ignores the second tap until the share settles, then sends again', async () => {
+    let settle: () => void = () => {};
+    const nav = stubNavigator({
+      share: vi.fn(() => new Promise<void>((resolve) => (settle = resolve))),
+      canShare: vi.fn(() => true),
+    });
+    sendChecklist(CHECKLIST);
+    sendChecklist(CHECKLIST);
+    await flush();
+    expect(nav.share).toHaveBeenCalledTimes(1);
+    expect(saveAs).not.toHaveBeenCalled();
+    expect(trackEvent).not.toHaveBeenCalled();
+
+    settle();
+    await flush();
+    expect(vi.mocked(trackEvent).mock.calls).toEqual([['checklist_send', { method: 'share' }]]);
+    sendChecklist(CHECKLIST);
+    expect(nav.share).toHaveBeenCalledTimes(2);
+    // Settle the second share too, so the next test starts with no share open
+    settle();
+    await flush();
+  });
+
+  it('accepts a new send after the share sheet was closed (AbortError)', async () => {
+    const nav = stubNavigator({
+      share: vi.fn(() => Promise.reject(new DOMException('cancelled', 'AbortError'))),
+      canShare: vi.fn(() => true),
+    });
+    sendChecklist(CHECKLIST);
+    await flush();
+    sendChecklist(CHECKLIST);
+    await flush();
+    expect(nav.share).toHaveBeenCalledTimes(2);
+    expect(saveAs).not.toHaveBeenCalled();
+  });
+});
+
 describe('sendChecklist: share sheet not available', () => {
   it.each([
     ['no navigator.share', {}],
