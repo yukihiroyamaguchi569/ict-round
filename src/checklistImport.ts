@@ -82,15 +82,17 @@ function parseCsvLine(line: string): string[] {
 
 /**
  * A `category` row before any data row is the header, even after blank or title rows.
+ * Only one header is skipped: once it is, a later `category` row is a category of that name.
  * Callers drop rows with an empty cell first, so a title row never counts as data.
  */
-function isHeaderRow(col0: string, rows: [string, string][]): boolean {
-  return rows.length === 0 && col0.trim().toLowerCase() === 'category';
+function isHeaderRow(col0: string, rows: [string, string][], headerSkipped: boolean): boolean {
+  return !headerSkipped && rows.length === 0 && col0.trim().toLowerCase() === 'category';
 }
 
 export function parseCsv(text: string): ChecklistCategory[] {
   const lines = text.split(/\r?\n/);
   const rows: [string, string][] = [];
+  let headerSkipped = false;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
@@ -101,7 +103,10 @@ export function parseCsv(text: string): ChecklistCategory[] {
 
     const [col0, col1] = cols;
     if (!col0.trim() || !col1.trim()) continue;
-    if (isHeaderRow(col0, rows)) continue;
+    if (isHeaderRow(col0, rows, headerSkipped)) {
+      headerSkipped = true;
+      continue;
+    }
 
     rows.push([col0, col1]);
   }
@@ -114,11 +119,16 @@ export function parseCsv(text: string): ChecklistCategory[] {
  * Only rows before the first data row count, so a category named チェックリスト名 is never taken as the name.
  */
 export function checklistNameFromCsv(text: string): string {
+  let headerSkipped = false;
   for (const line of text.split(/\r?\n/)) {
     const cols = parseCsvLine(line.trim()).map((col) => col.trim());
     const [col0, col1 = '', col2 = ''] = cols;
-    if (col0 && col1 && !isHeaderRow(col0, [])) return '';
-    if (col0 === CHECKLIST_NAME_LABEL && col2) return col2;
+    if (col0 && col1) {
+      if (!isHeaderRow(col0, [], headerSkipped)) return '';
+      headerSkipped = true;
+    } else if (col0 === CHECKLIST_NAME_LABEL && col2) {
+      return col2;
+    }
   }
   return '';
 }
@@ -129,13 +139,17 @@ export async function parseXlsx(buf: ArrayBuffer): Promise<ChecklistCategory[]> 
   const raw = await readSheet(buf);
 
   const rows: [string, string][] = [];
+  let headerSkipped = false;
   for (let i = 0; i < raw.length; i++) {
     const row = raw[i];
     if (!Array.isArray(row) || row.length < 2) continue;
     const col0 = String(row[0] ?? '').trim();
     const col1 = String(row[1] ?? '').trim();
     if (!col0 || !col1) continue;
-    if (isHeaderRow(col0, rows)) continue;
+    if (isHeaderRow(col0, rows, headerSkipped)) {
+      headerSkipped = true;
+      continue;
+    }
     rows.push([col0, col1]);
   }
 

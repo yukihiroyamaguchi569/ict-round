@@ -427,3 +427,36 @@ describe('parseCsv with a name row (format written by checklistToCsv)', () => {
     expect(result[0].items.map((i) => i.description)).toEqual(['項目1']);
   });
 });
+
+describe('a category named category right after the header', () => {
+  it('parseCsv skips only the first category row as the header', () => {
+    const result = parseCsv('category,description\ncategory,項目1\ncategory,項目2\n手指衛生,項目3');
+    expect(result.map((c) => c.category)).toEqual(['category', '手指衛生']);
+    expect(result[0].items.map((i) => i.description)).toEqual(['項目1', '項目2']);
+  });
+
+  it('parseCsv reads a file whose only category is category', () => {
+    const result = parseCsv('category,description\ncategory,項目1');
+    expect(result.map((c) => c.category)).toEqual(['category']);
+  });
+
+  it('parseCsv still skips a first row category,... in a file without a header', () => {
+    const result = parseCsv('category,見出し\n手指衛生,項目1');
+    expect(result.map((c) => c.category)).toEqual(['手指衛生']);
+  });
+
+  it('parseXlsx skips only the first category row as the header', async () => {
+    readSheetMock.mockResolvedValueOnce([
+      ['category', 'description'],
+      ['category', '項目1'],
+      ['手指衛生', '項目2'],
+    ]);
+    const result = await parseXlsx(new ArrayBuffer(0));
+    expect(result.map((c) => c.category)).toEqual(['category', '手指衛生']);
+    expect(result[0].items.map((i) => i.description)).toEqual(['項目1']);
+  });
+
+  it('checklistNameFromCsv stops at a category row after the header', () => {
+    expect(checklistNameFromCsv('category,description\ncategory,項目1\nチェックリスト名,,後ろ')).toBe('');
+  });
+});

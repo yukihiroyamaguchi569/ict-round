@@ -80,6 +80,13 @@ describe('checklistToCsv → parseCsv round trip', () => {
     ]);
   });
 
+  it('reads back a checklist whose first category is named category', () => {
+    const only = [category('category', ['c1', 'c2'])];
+    expect(outline(parseCsv(checklistToCsv({ name: 'x', categories: only })))).toEqual(outline(only));
+    const mixed = [category('category', ['c1']), category('B', ['b1'])];
+    expect(outline(parseCsv(checklistToCsv({ name: 'x', categories: mixed })))).toEqual(outline(mixed));
+  });
+
   it('does not read the name row or the header row as items', () => {
     const csv = checklistToCsv({ name: 'category', categories: [category('A', ['a1'])] });
     const result = parseCsv(csv);
