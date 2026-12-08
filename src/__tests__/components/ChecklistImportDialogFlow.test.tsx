@@ -164,3 +164,90 @@ describe('ChecklistImportDialog: saving', () => {
     expect(onSave.mock.calls[0][0].name).toBe('3東.v2');
   });
 });
+
+describe('ChecklistImportDialog: the name carried in a sent CSV', () => {
+  const SENT_CSV = '\uFEFFチェックリスト名,,外来用\r\ncategory,description\r\n手指衛生,項目1\r\n';
+
+  function nameInput() {
+    return screen.getByPlaceholderText<HTMLInputElement>('例: 3階東病棟専用');
+  }
+
+  it('fills the empty name field with the name in the CSV, and saves it', async () => {
+    const { onSave, fileInput, user } = setup();
+    await user.upload(fileInput, new File([SENT_CSV], 'meguru_checklist_2026-12-08_ab12.csv', { type: 'text/csv' }));
+    await screen.findByText('1カテゴリ・1項目');
+    expect(nameInput().value).toBe('外来用');
+    await user.click(saveButton());
+    expect(onSave.mock.calls[0][0].name).toBe('外来用');
+  });
+
+  it('lets the user change the filled-in name before saving', async () => {
+    const { onSave, fileInput, user } = setup();
+    await user.upload(fileInput, new File([SENT_CSV], 'sent.csv', { type: 'text/csv' }));
+    await screen.findByText('1カテゴリ・1項目');
+    await user.clear(nameInput());
+    await user.type(nameInput(), '内科用');
+    await user.click(saveButton());
+    expect(onSave.mock.calls[0][0].name).toBe('内科用');
+  });
+
+  it('keeps a name typed before the file is chosen', async () => {
+    const { onSave, fileInput, user } = setup();
+    await user.type(nameInput(), '自分の名前');
+    await user.upload(fileInput, new File([SENT_CSV], 'sent.csv', { type: 'text/csv' }));
+    await screen.findByText('1カテゴリ・1項目');
+    expect(nameInput().value).toBe('自分の名前');
+    await user.click(saveButton());
+    expect(onSave.mock.calls[0][0].name).toBe('自分の名前');
+  });
+
+  it('leaves the field empty for a CSV without a name row', async () => {
+    const { onSave, fileInput, user } = setup();
+    await user.upload(fileInput, new File([VALID_CSV], 'list.csv', { type: 'text/csv' }));
+    await screen.findByText('2カテゴリ・2項目');
+    expect(nameInput().value).toBe('');
+    await user.click(saveButton());
+    expect(onSave.mock.calls[0][0].name).toBe('list');
+  });
+
+  it('replaces the filled-in name with the next file\'s name when another CSV is chosen', async () => {
+    const { onSave, fileInput, user } = setup();
+    await user.upload(fileInput, new File([SENT_CSV], 'a.csv', { type: 'text/csv' }));
+    await screen.findByText('1カテゴリ・1項目');
+    await user.upload(fileInput, new File(['チェックリスト名,,内科用\n環境,項目1\n環境,項目2'], 'b.csv', { type: 'text/csv' }));
+    await screen.findByText('1カテゴリ・2項目');
+    expect(nameInput().value).toBe('内科用');
+    await user.click(saveButton());
+    expect(onSave.mock.calls[0][0].name).toBe('内科用');
+  });
+
+  it('clears the filled-in name when the next CSV has no name row', async () => {
+    const { onSave, fileInput, user } = setup();
+    await user.upload(fileInput, new File([SENT_CSV], 'a.csv', { type: 'text/csv' }));
+    await screen.findByText('1カテゴリ・1項目');
+    await user.upload(fileInput, new File([VALID_CSV], 'c.csv', { type: 'text/csv' }));
+    await screen.findByText('2カテゴリ・2項目');
+    expect(nameInput().value).toBe('');
+    await user.click(saveButton());
+    expect(onSave.mock.calls[0][0].name).toBe('c');
+  });
+
+  it('keeps a name typed after a CSV was chosen when another CSV is chosen', async () => {
+    const { onSave, fileInput, user } = setup();
+    await user.upload(fileInput, new File([SENT_CSV], 'a.csv', { type: 'text/csv' }));
+    await screen.findByText('1カテゴリ・1項目');
+    await user.type(nameInput(), '改');
+    await user.upload(fileInput, new File(['チェックリスト名,,内科用\n環境,項目1\n環境,項目2'], 'b.csv', { type: 'text/csv' }));
+    await screen.findByText('1カテゴリ・2項目');
+    expect(nameInput().value).toBe('外来用改');
+    await user.click(saveButton());
+    expect(onSave.mock.calls[0][0].name).toBe('外来用改');
+  });
+
+  it('does not fill the name when the CSV cannot be read', async () => {
+    const { fileInput, user } = setup();
+    await user.upload(fileInput, new File(['チェックリスト名,,外来用'], 'bad.csv', { type: 'text/csv' }));
+    await screen.findByRole('alert');
+    expect(nameInput().value).toBe('');
+  });
+});
