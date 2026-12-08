@@ -63,8 +63,8 @@ describe('sendChecklist: share sheet available', () => {
       'めぐる君のチェックリスト「外来用」です。めぐる君の「新しいチェックリストを追加する」→「ファイルから取り込む」で読み込めます。',
     );
     const file = data.files![0];
-    // (0.5).toString(36) is "0.i", so the suffix is the single character "i"
-    expect(file.name).toBe('meguru_checklist_2026-12-08_i.csv');
+    // (0.5).toString(36) is "0.i"; the suffix is padded to 4 characters
+    expect(file.name).toBe('meguru_checklist_2026-12-08_i000.csv');
     expect(file.type).toBe('');
     expect(await rawText(file)).toBe(checklistToCsv(CHECKLIST));
     expect(nav.canShare).toHaveBeenCalledWith({ files: [file] });
@@ -96,7 +96,7 @@ describe('sendChecklist: share sheet available', () => {
     await flush();
     const sharedFile = (nav.share!.mock.calls[0][0] as ShareData).files![0];
     expect(saveAs).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(saveAs).mock.calls[0]).toEqual([sharedFile, 'meguru_checklist_2026-12-08_i.csv']);
+    expect(vi.mocked(saveAs).mock.calls[0]).toEqual([sharedFile, 'meguru_checklist_2026-12-08_i000.csv']);
     expect(vi.mocked(trackEvent).mock.calls).toEqual([['checklist_send', { method: 'download' }]]);
   });
 
@@ -160,10 +160,20 @@ describe('sendChecklist: share sheet not available', () => {
     expect(nav.share ?? vi.fn()).not.toHaveBeenCalled();
     expect(saveAs).toHaveBeenCalledTimes(1);
     const [file, name] = vi.mocked(saveAs).mock.calls[0] as [File, string];
-    expect(name).toBe('meguru_checklist_2026-12-08_i.csv');
+    expect(name).toBe('meguru_checklist_2026-12-08_i000.csv');
     expect(file.name).toBe(name);
     expect(await rawText(file)).toBe(checklistToCsv(CHECKLIST));
     expect(vi.mocked(trackEvent).mock.calls).toEqual([['checklist_send', { method: 'download' }]]);
+  });
+});
+
+describe('sendChecklist: file name suffix', () => {
+  it.each([0.5, 0, 0.123456789])('is always 4 characters (Math.random = %s)', (value) => {
+    vi.spyOn(Math, 'random').mockReturnValue(value);
+    stubNavigator({});
+    sendChecklist(CHECKLIST);
+    const [, name] = vi.mocked(saveAs).mock.calls[0] as [File, string];
+    expect(name).toMatch(/^meguru_checklist_2026-12-08_[0-9a-z]{4}\.csv$/);
   });
 });
 

@@ -19,7 +19,7 @@ function download(file: File): void {
 export function sendChecklist(checklist: SavedChecklist): void {
   if (sharing) return;
   // eslint-disable-next-line sonarjs/pseudo-random -- filename suffix only to avoid collisions, not security-sensitive
-  const suffix = Math.random().toString(36).slice(2, 6);
+  const suffix = Math.random().toString(36).slice(2, 6).padEnd(4, '0');
   // No type, same as the report file: the OS infers it from the extension
   const file = new File([checklistToCsv(checklist)], checklistFileName(localDateString(), suffix));
 
