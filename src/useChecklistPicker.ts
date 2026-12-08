@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { SavedChecklist } from './types';
 import { draftFromChecklist, emptyDraft, type EditorDraft } from './checklistEditor';
+import { sendChecklist } from './checklistSend';
 
 interface Handlers {
   onSelectChecklist: (id: string) => void;
@@ -8,7 +9,7 @@ interface Handlers {
   onDeleteChecklist: (id: string) => void;
 }
 
-/** Which add option / dialog is open on the checklist picker, and adding, selecting or deleting a checklist from it. */
+/** Which add option / dialog is open on the checklist picker, and adding, selecting, sending or deleting a checklist from it. */
 export function useChecklistPicker({ onSelectChecklist, onAddChecklist, onDeleteChecklist }: Handlers) {
   const [showImport, setShowImport] = useState(false);
   const [showAddOptions, setShowAddOptions] = useState(false);
@@ -42,6 +43,8 @@ export function useChecklistPicker({ onSelectChecklist, onAddChecklist, onDelete
     setEditor({ draft: draftFromChecklist(c, `${c.name}のコピー`), source: 'copy' });
   };
 
+  const handleSend = (c: SavedChecklist) => sendChecklist(c);
+
   const handleDelete = (id: string) => {
     if (!confirm('このチェックリストを削除しますか？')) return;
     onDeleteChecklist(id);
@@ -59,6 +62,7 @@ export function useChecklistPicker({ onSelectChecklist, onAddChecklist, onDelete
     openImport,
     openNewEditor,
     openCopyEditor,
+    handleSend,
     handleDelete,
   };
 }

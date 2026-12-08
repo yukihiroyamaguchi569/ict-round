@@ -10,7 +10,7 @@ interface Props {
   picker: ChecklistPickerState;
 }
 
-/** "Checklist to use" card: select, copy to edit, delete, and the options to add a new checklist by editor or import. */
+/** "Checklist to use" card: select, send to another device, copy to edit, delete, and the options to add a new checklist by editor or import. */
 export default function ChecklistPicker({ library, activeId, onSelectChecklist, picker }: Props) {
   return (
     <div className="card p-4 mb-4 space-y-2">
@@ -25,6 +25,7 @@ export default function ChecklistPicker({ library, activeId, onSelectChecklist, 
           active={c.id === activeId}
           deletable={library.length > 1}
           onSelect={() => onSelectChecklist(c.id)}
+          onSend={() => picker.handleSend(c)}
           onCopy={() => picker.openCopyEditor(c)}
           onDelete={() => picker.handleDelete(c.id)}
         />
@@ -71,12 +72,13 @@ interface ChecklistRowProps {
   active: boolean;
   deletable: boolean;
   onSelect: () => void;
+  onSend: () => void;
   onCopy: () => void;
   onDelete: () => void;
 }
 
-/** One selectable checklist with its counts, copy button, and (when more than one is left) delete button. */
-function ChecklistRow({ checklist: c, active, deletable, onSelect, onCopy, onDelete }: ChecklistRowProps) {
+/** One selectable checklist with its counts, send and copy buttons, and (when more than one is left) delete button. */
+function ChecklistRow({ checklist: c, active, deletable, onSelect, onSend, onCopy, onDelete }: ChecklistRowProps) {
   return (
     <div
       className="flex items-center gap-2.5 px-3 py-2.5 rounded-t cursor-pointer transition-colors"
@@ -106,6 +108,7 @@ function ChecklistRow({ checklist: c, active, deletable, onSelect, onCopy, onDel
           {c.isDefault && <span className="ml-1 text-primary font-bold">（標準）</span>}
         </p>
       </div>
+      <SendButton onSend={onSend} />
       <button
         type="button"
         onClick={(e) => { e.stopPropagation(); onCopy(); }}
@@ -129,6 +132,22 @@ function ChecklistRow({ checklist: c, active, deletable, onSelect, onCopy, onDel
         </button>
       )}
     </div>
+  );
+}
+
+/** Share icon button of a row; does not select the row. */
+function SendButton({ onSend }: { onSend: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={(e) => { e.stopPropagation(); onSend(); }}
+      className="text-text-faint hover:text-primary transition-colors p-1"
+      aria-label="ほかの端末に送る"
+    >
+      <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M8 10H6a2 2 0 00-2 2v7a2 2 0 002 2h12a2 2 0 002-2v-7a2 2 0 00-2-2h-2M12 3v12m0-12L8 7m4-4l4 4" />
+      </svg>
+    </button>
   );
 }
 
