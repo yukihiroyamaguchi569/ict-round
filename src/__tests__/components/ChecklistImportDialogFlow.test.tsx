@@ -210,6 +210,40 @@ describe('ChecklistImportDialog: the name carried in a sent CSV', () => {
     expect(onSave.mock.calls[0][0].name).toBe('list');
   });
 
+  it('replaces the filled-in name with the next file\'s name when another CSV is chosen', async () => {
+    const { onSave, fileInput, user } = setup();
+    await user.upload(fileInput, new File([SENT_CSV], 'a.csv', { type: 'text/csv' }));
+    await screen.findByText('1カテゴリ・1項目');
+    await user.upload(fileInput, new File(['チェックリスト名,,内科用\n環境,項目1\n環境,項目2'], 'b.csv', { type: 'text/csv' }));
+    await screen.findByText('1カテゴリ・2項目');
+    expect(nameInput().value).toBe('内科用');
+    await user.click(saveButton());
+    expect(onSave.mock.calls[0][0].name).toBe('内科用');
+  });
+
+  it('clears the filled-in name when the next CSV has no name row', async () => {
+    const { onSave, fileInput, user } = setup();
+    await user.upload(fileInput, new File([SENT_CSV], 'a.csv', { type: 'text/csv' }));
+    await screen.findByText('1カテゴリ・1項目');
+    await user.upload(fileInput, new File([VALID_CSV], 'c.csv', { type: 'text/csv' }));
+    await screen.findByText('2カテゴリ・2項目');
+    expect(nameInput().value).toBe('');
+    await user.click(saveButton());
+    expect(onSave.mock.calls[0][0].name).toBe('c');
+  });
+
+  it('keeps a name typed after a CSV was chosen when another CSV is chosen', async () => {
+    const { onSave, fileInput, user } = setup();
+    await user.upload(fileInput, new File([SENT_CSV], 'a.csv', { type: 'text/csv' }));
+    await screen.findByText('1カテゴリ・1項目');
+    await user.type(nameInput(), '改');
+    await user.upload(fileInput, new File(['チェックリスト名,,内科用\n環境,項目1\n環境,項目2'], 'b.csv', { type: 'text/csv' }));
+    await screen.findByText('1カテゴリ・2項目');
+    expect(nameInput().value).toBe('外来用改');
+    await user.click(saveButton());
+    expect(onSave.mock.calls[0][0].name).toBe('外来用改');
+  });
+
   it('does not fill the name when the CSV cannot be read', async () => {
     const { fileInput, user } = setup();
     await user.upload(fileInput, new File(['チェックリスト名,,外来用'], 'bad.csv', { type: 'text/csv' }));
