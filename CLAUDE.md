@@ -112,7 +112,9 @@ src/
   App.tsx                  Top-level screen switch (start / saved-rounds / round in progress); wires the hooks below to the screens, wraps ThemeProvider / IconProvider
   types.ts                 Shared types: Rating, checklist definitions, Photo, RoundData, SavedRound, RoundExport
   checklistData.ts         Built-in default checklist (CHECKLIST_CATEGORIES) and item lookup helpers
-  checklistImport.ts       Parses user checklists from CSV / .xlsx; file type by extension, default name, SavedChecklist building
+  checklistImport.ts       Parses user checklists from CSV / .xlsx; file type by extension, the name from a sent CSV's name row, default name, SavedChecklist building
+  checklistExport.ts       checklistToCsv: a checklist as the CSV sent to another device (BOM, name row, header, one row per item); checklistFileName (ASCII only)
+  checklistSend.ts         sendChecklist: the CSV file to the OS share sheet without an await (download when sharing is unavailable or fails other than a cancel), checklist_send event with the method only
   checklistEditor.ts       Editor draft model and conversion of a draft into a new checklist (validation, item IDs)
   localId.ts               newLocalId: local ID for photos and imported checklists (random + time, base 36)
   checklistStorage.ts      localStorage I/O: checklist library, active checklist ID, saved rounds
@@ -145,8 +147,8 @@ src/
   useAppShare.ts           Hook for the "introduce to a colleague" dialog: open / close, copy the link, the OS share sheet, and the app_share events
   useWhatsNew.ts           Hook fetching unseen release notes once at launch and recording them as seen on close
   usePhotoDraft.ts         Hook for the photo being added: pick, shrink, comment, and hand the built Photo to onAdd; photo_add_attempt / success (with the age bucket) / failure (too_large / compress_error / cancelled via the input's native cancel event) events
-  useChecklistImport.ts    Hook reading a chosen CSV / .xlsx into a preview and saving it as a new checklist
-  useChecklistPicker.ts    Hook for the checklist picker: add options / import dialog / editor open state, add-then-select on save, delete confirm
+  useChecklistImport.ts    Hook reading a chosen CSV / .xlsx into a preview (a sent CSV's name fills an empty name field) and saving it as a new checklist
+  useChecklistPicker.ts    Hook for the checklist picker: add options / import dialog / editor open state, add-then-select on save, sending a checklist to another device, delete confirm
   useChecklistEditor.ts    Hook for the checklist editor: draft, category edits, discard confirm on cancel, validation on save, and the open / save events
   index.css                Tailwind entry, theme CSS variables, utility classes, animations
   vite-env.d.ts            Vite type references
@@ -155,7 +157,7 @@ src/
     RoundStart.tsx         Start screen: icon, title, version; inspector / ward name form with the saved rounds button, the "try the sample" button (prominent with no saved rounds, otherwise in the bottom links), the merge page link card, bottom links (user guide / about / introduce to a colleague / feedback, wrapping on narrow screens); holds useChecklistPicker and useAppShare and renders their dialogs outside .animate-page
     AppShareDialog.tsx     Dialog listing where to send the app's introduction (mail / LINE / X / copy link / other apps); state from useAppShare
     FeedbackLink.tsx       New-tab link to the pre-filled inquiry form, recording feedback_open with where it was opened from
-    ChecklistPicker.tsx    "Checklist to use" card: checklist rows (select / copy / delete) and add options; ChecklistPickerDialogs renders the import dialog / editor it opens (state from useChecklistPicker, passed in by RoundStart)
+    ChecklistPicker.tsx    "Checklist to use" card: checklist rows (select / send to another device / copy / delete) and add options; ChecklistPickerDialogs renders the import dialog / editor it opens (state from useChecklistPicker, passed in by RoundStart)
     SavedRoundsList.tsx    List of saved rounds to reopen or delete
     ChecklistImportDialog.tsx  Dialog to import a checklist file into the library
     ChecklistEditor.tsx    Full-screen editor to create or copy-and-edit a checklist on screen (logic in useChecklistEditor)
