@@ -1,4 +1,5 @@
 import type { ChecklistCategory, SavedChecklist } from './types';
+import { CHECKLIST_NAME_LABEL } from './checklistExport';
 
 function slugify(text: string): string {
   return text
@@ -106,6 +107,20 @@ export function parseCsv(text: string): ChecklistCategory[] {
   }
 
   return buildCategories(rows);
+}
+
+/**
+ * The checklist name from a `チェックリスト名,,<name>` row (as written by checklistToCsv), or ''.
+ * Only rows before the first data row count, so a category named チェックリスト名 is never taken as the name.
+ */
+export function checklistNameFromCsv(text: string): string {
+  for (const line of text.split(/\r?\n/)) {
+    const cols = parseCsvLine(line.trim()).map((col) => col.trim());
+    const [col0, col1 = '', col2 = ''] = cols;
+    if (col0 && col1 && !isHeaderRow(col0, [])) return '';
+    if (col0 === CHECKLIST_NAME_LABEL && col2) return col2;
+  }
+  return '';
 }
 
 export async function parseXlsx(buf: ArrayBuffer): Promise<ChecklistCategory[]> {

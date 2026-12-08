@@ -1,6 +1,12 @@
 import { useState, useEffect } from 'react';
 import type { SavedChecklist, ChecklistCategory } from './types';
-import { buildImportedChecklist, checklistFileType, readChecklistFile, type ChecklistFileType } from './checklistImport';
+import {
+  buildImportedChecklist,
+  checklistFileType,
+  checklistNameFromCsv,
+  readChecklistFile,
+  type ChecklistFileType,
+} from './checklistImport';
 import { newLocalId } from './localId';
 import { trackEvent } from './analytics';
 
@@ -28,7 +34,11 @@ export function useChecklistImport(onSave: (checklist: SavedChecklist) => void) 
     setFileType(type);
 
     try {
-      setPreview(await readChecklistFile(file, type));
+      const categories = await readChecklistFile(file, type);
+      // A CSV sent from another device carries its name; offer it unless a name is already typed
+      const sentName = type === 'csv' ? checklistNameFromCsv(await file.text()) : '';
+      setPreview(categories);
+      if (sentName) setName((current) => (current.trim() ? current : sentName));
     } catch (err) {
       trackEvent('checklist_import_error', { file_type: type });
       setError(err instanceof Error ? err.message : '読み込みに失敗しました');

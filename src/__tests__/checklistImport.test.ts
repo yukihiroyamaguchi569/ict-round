@@ -9,6 +9,7 @@ import {
   readChecklistFile,
   importedChecklistName,
   buildImportedChecklist,
+  checklistNameFromCsv,
 } from '../checklistImport';
 import { addPhoto, createRound, setRating } from '../roundData';
 
@@ -380,5 +381,49 @@ describe('buildImportedChecklist', () => {
     expect(result).toStrictEqual({ id: 'id1', name: 'a', createdAt: '2026-10-06T00:00:00.000Z', categories });
     expect(Object.keys(result)).toEqual(['id', 'name', 'createdAt', 'categories']);
     expect(result.categories).toBe(categories);
+  });
+});
+
+describe('checklistNameFromCsv', () => {
+  const BOM = '\uFEFF';
+
+  it('takes the name from the name row of an exported CSV, BOM and CRLF included', () => {
+    expect(checklistNameFromCsv(`${BOM}チェックリスト名,,外来用\r\ncategory,description\r\n手指衛生,項目1\r\n`)).toBe('外来用');
+  });
+
+  it('unquotes a quoted name and trims it', () => {
+    expect(checklistNameFromCsv('チェックリスト名,," 名前,""引用"" "\n手指衛生,項目1')).toBe('名前,"引用"');
+  });
+
+  it('accepts the label with surrounding spaces and the row after the header', () => {
+    expect(checklistNameFromCsv('category,description\n チェックリスト名 ,,外来用\n手指衛生,項目1')).toBe('外来用');
+  });
+
+  it('returns empty without a name row', () => {
+    expect(checklistNameFromCsv('手指衛生,項目1\n水回り,項目2')).toBe('');
+    expect(checklistNameFromCsv('')).toBe('');
+  });
+
+  it('returns empty when the third cell is empty or blank', () => {
+    expect(checklistNameFromCsv('チェックリスト名,,\n手指衛生,項目1')).toBe('');
+    expect(checklistNameFromCsv('チェックリスト名,,   \n手指衛生,項目1')).toBe('');
+    expect(checklistNameFromCsv('チェックリスト名\n手指衛生,項目1')).toBe('');
+  });
+
+  it('ignores a name row after the first data row', () => {
+    expect(checklistNameFromCsv('手指衛生,項目1\nチェックリスト名,,後ろの名前')).toBe('');
+  });
+
+  it('treats a チェックリスト名 row with a second cell as data, not as the name', () => {
+    expect(checklistNameFromCsv('チェックリスト名,項目1,名前')).toBe('');
+  });
+});
+
+describe('parseCsv with a name row (format written by checklistToCsv)', () => {
+  it('skips the name row, so older importers read the same items', () => {
+    const result = parseCsv('\uFEFFチェックリスト名,,外来用\r\ncategory,description\r\n手指衛生,項目1\r\n');
+    expect(result).toHaveLength(1);
+    expect(result[0].category).toBe('手指衛生');
+    expect(result[0].items.map((i) => i.description)).toEqual(['項目1']);
   });
 });
