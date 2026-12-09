@@ -154,6 +154,19 @@ describe('writeDraft and reading back', () => {
     expect((await rawRead(options.factory, 'images', 'getAllKeys')).sort()).toEqual(['g1', 'p1']);
   });
 
+  it('fails for a draft the read would reject, and keeps the previous draft', async () => {
+    const options = fresh();
+    const previous = draft(['p1'], ['g1']);
+    unwrap(await writeDraft(previous, options));
+    // Converts without throwing, but parseStoredDraft would return null for it on the way back.
+    const unreadable = draft(['p2']);
+    Reflect.set(unreadable.roundData.checklistResults[0], 'rating', 'D');
+    const result = await writeDraft(unreadable, options);
+    expect(result.ok).toBe(false);
+    expect(unwrap(await readDraft(options))).toEqual(previous);
+    expect((await rawRead(options.factory, 'images', 'getAllKeys')).sort()).toEqual(['g1', 'p1']);
+  });
+
   it('clearDraft empties both stores, and reading afterwards returns null', async () => {
     const options = fresh();
     unwrap(await writeDraft(draft(['p1'], ['g1']), options));
