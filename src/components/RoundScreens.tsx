@@ -77,6 +77,8 @@ export default function RoundScreens({ round, categories, onSave, onExit }: Prop
         <LeaveRoundDialog
           onSaveAndLeave={() => {
             if (onSave()) onExit();
+            // On failure, back to the round so its report button is reachable.
+            else setShowLeaveDialog(false);
           }}
           onLeave={onExit}
           onCancel={() => setShowLeaveDialog(false)}

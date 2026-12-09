@@ -186,7 +186,7 @@ describe('App leaving a round', () => {
     expect(screen.getByRole('button', { name: /^保存済みラウンドを開く\s*1$/ })).toBeInTheDocument();
   });
 
-  it('stays on the dialog when save and leave fails', async () => {
+  it('closes the dialog and stays on the round when save and leave fails', async () => {
     const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     failSavingRounds(new DOMException('full', 'QuotaExceededError'));
     const { user } = renderApp();
@@ -196,8 +196,9 @@ describe('App leaving a round', () => {
     await user.click(screen.getByRole('button', { name: '保存して戻る' }));
 
     expect(alertSpy).toHaveBeenCalledTimes(1);
-    expect(leaveDialogHeading()).toBeInTheDocument();
+    expect(leaveDialogHeading()).not.toBeInTheDocument();
     expect(isStartScreen()).toBe(false);
+    expect(progress()).toHaveTextContent('1/2');
     expect(storedRounds()).toEqual([]);
   });
 

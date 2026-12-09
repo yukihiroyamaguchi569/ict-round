@@ -122,7 +122,7 @@ src/
   sampleRound.ts           Pure builder of the sample round (built-in checklist, fixed ratings / evaluation, sample participant and ward) and the bundled sample photo definitions
   samplePhotos.ts          Fetches the bundled sample photos (public/sample/) as data URLs with a timeout; a photo that fails is left out
   roundUsage.ts            localStorage mark that a real round was saved or exported on this device, and whether the start screen features the sample
-  roundData.ts             Pure round updates (start, rating, photos, evaluation, participant name), Photo and SavedRound building and the save-error message
+  roundData.ts             Pure round updates (start, rating, photos, evaluation, participant name), Photo and SavedRound building, the save-error reason (quota / other), the save-error message and the round's save-failure guidance (export the report before closing)
   photoImage.ts            Photo file size limit, scaled size, and canvas shrinking with the EXIF orientation applied (compressImage)
   photoAge.ts              photoAgeBucket: rounds a picked file's age (lastModified vs now) into the analytics bucket under_1m / 1m_10m / over_10m
   localDate.ts             Device-local YYYY-MM-DD date for report file names and share text
@@ -141,7 +141,7 @@ src/
   useInstallBanner.ts      Hook for the install banner: prompt vs iOS steps, hiding after acceptance or dismissal, and the analytics events
   useReportFile.ts         Hook pre-building the report .docx with embedded round data, share / download and whether either has completed; buildRoundExport and reportFileName pure helpers
   useSampleStart.ts        Hook starting the sample once its photos load; drops the start if a normal round was started or the start screen left meanwhile
-  useRound.ts              Hook for the round in progress: round data and its updates, start / sample start / resume / save, unsaved-change check, participant name carried to the next start, round_start event; a sample round is never saved
+  useRound.ts              Hook for the round in progress: round data and its updates, start / sample start / resume / save, unsaved-change check, participant name carried to the next start, round_start event, round_save_error event (reason only) with the save-failure guidance; a sample round is never saved
   useSavedRounds.ts        Hook for saved rounds in localStorage: list, save (upsert), delete
   useChecklistLibrary.ts   Hook for the checklist library and the active checklist, synced with localStorage
   useAppShare.ts           Hook for the "introduce to a colleague" dialog: open / close, copy the link, the OS share sheet, and the app_share events

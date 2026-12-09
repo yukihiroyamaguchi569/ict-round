@@ -12,7 +12,8 @@ import {
   setEvaluation,
   setInspectorName,
   buildSavedRound,
-  saveErrorMessage,
+  saveErrorReason,
+  roundSaveErrorMessage,
 } from './roundData';
 import { buildSampleRound, type SamplePhotoImages } from './sampleRound';
 import { trackEvent } from './analytics';
@@ -54,13 +55,15 @@ export function useRound() {
       trackEvent('round_start', { sample: true });
     },
     resume: (saved: SavedRound) => open(saved.roundData, saved.id),
-    /** Saves through persist, reusing the saved round's id; on failure alerts and returns false. */
+    /** Saves through persist, reusing the saved round's id; on failure records round_save_error, alerts and returns false. */
     save: (checklistId: string, persist: (saved: SavedRound) => void): boolean => {
       const id = savedRoundId ?? crypto.randomUUID();
       try {
         persist(buildSavedRound(id, roundData, checklistId, new Date().toISOString()));
       } catch (err) {
-        alert(saveErrorMessage(err));
+        const reason = saveErrorReason(err);
+        trackEvent('round_save_error', { reason });
+        alert(roundSaveErrorMessage(reason));
         return false;
       }
       setSavedRoundId(id);
