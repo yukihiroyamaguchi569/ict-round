@@ -154,7 +154,7 @@ describe('App saving a round', () => {
     expect(saveErrorEvents()).toHaveLength(1);
   });
 
-  it('a failed save from the leave dialog shows the same guidance, records it and stays on the round', async () => {
+  it('a failed save from the leave dialog shows the same guidance, records it and closes the dialog back to the round', async () => {
     const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     failSavingRounds(new DOMException('full', 'QuotaExceededError'));
     const { user } = renderApp();
@@ -166,8 +166,12 @@ describe('App saving a round', () => {
     expect(alertSpy).toHaveBeenCalledTimes(1);
     expect(alertSpy).toHaveBeenCalledWith(roundSaveErrorMessage('quota'));
     expect(saveErrorEvents()).toEqual([['round_save_error', { reason: 'quota' }]]);
-    expect(leaveDialogHeading()).toBeInTheDocument();
+    // The dialog closes so the report button is not covered and "leave without saving" is not one tap away.
+    expect(leaveDialogHeading()).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '保存せずに戻る' })).not.toBeInTheDocument();
     expect(isStartScreen()).toBe(false);
+    expect(progress()).toHaveTextContent('1/2');
+    expect(screen.getByRole('button', { name: 'レポート' })).toBeEnabled();
     expect(storedRounds()).toEqual([]);
   });
 });
