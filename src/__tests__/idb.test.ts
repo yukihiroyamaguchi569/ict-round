@@ -1,6 +1,6 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fail, openDb, read, withDb, write, type DbResult, type DbSpec } from '../idb';
+import { fail, ok, openDb, read, withDb, write, type DbResult, type DbSpec } from '../idb';
 
 const NAME = 'idb-test';
 const STORE = 'items';
@@ -163,6 +163,20 @@ describe('withDb', () => {
     });
     await expect(running).rejects.toBe(error);
     expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the database the spec names, with its version and stores', async () => {
+    const factory = new IDBFactory();
+    const other: DbSpec = { name: 'other', version: 2, upgrade: (db) => db.createObjectStore('things') };
+    for (const [given, store] of [
+      [spec, STORE],
+      [other, 'things'],
+    ] as const) {
+      const seen = await withDb(given, { factory }, (db) =>
+        Promise.resolve(ok([db.name, db.version, [...db.objectStoreNames]])),
+      );
+      expect(unwrap(seen)).toEqual([given.name, given.version, [store]]);
+    }
   });
 
   it('does not run work when the database cannot be opened', async () => {
