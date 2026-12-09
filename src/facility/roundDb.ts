@@ -4,7 +4,9 @@
  * so the caller checks the shape. No function here throws: failures come back as { ok: false }.
  */
 
-export type DbResult<T> = { ok: true; value: T } | { ok: false; error: unknown };
+import { fail, ok, openDb, read, write, type DbResult } from '../idb';
+
+export type { DbResult };
 
 export const FACILITY_DB_NAME = 'icn-round-facility';
 const DB_VERSION = 1;
@@ -25,63 +27,6 @@ export interface FacilityDb {
   getPhotos(roundId: string): Promise<DbResult<unknown[]>>;
   deletePhoto(roundId: string, photoId: string): Promise<DbResult<void>>;
   close(): void;
-}
-
-function ok<T>(value: T): DbResult<T> {
-  return { ok: true, value };
-}
-
-function fail<T>(error: unknown): DbResult<T> {
-  return { ok: false, error };
-}
-
-/**
- * Runs `work` in a readwrite transaction. Success is the transaction's complete event; a failed
- * request, an abort (QuotaExceededError included) or a synchronous throw from `work` is a failure.
- */
-function write(
-  db: IDBDatabase,
-  stores: string[],
-  work: (tx: IDBTransaction) => void,
-): Promise<DbResult<void>> {
-  return new Promise((resolve) => {
-    let tx: IDBTransaction;
-    try {
-      tx = db.transaction(stores, 'readwrite');
-    } catch (error) {
-      resolve(fail(error));
-      return;
-    }
-    tx.oncomplete = () => resolve(ok(undefined));
-    // No onerror: a failed request aborts the transaction with tx.error set to that request's error,
-    // while on an abort from elsewhere (QuotaExceededError at commit) every pending request first
-    // fires an AbortError, which would hide the real cause. tx.error is null after abort().
-    tx.onabort = () => resolve(fail(tx.error ?? new Error('transaction aborted')));
-    try {
-      work(tx);
-    } catch (error) {
-      // e.g. a record without an id: put throws without aborting, so abort here to write nothing.
-      resolve(fail(error));
-      tx.abort();
-    }
-  });
-}
-
-/** Runs one read request in a readonly transaction on `store`. */
-function read<T>(
-  db: IDBDatabase,
-  store: string,
-  query: (objectStore: IDBObjectStore) => IDBRequest<T>,
-): Promise<DbResult<T>> {
-  return new Promise((resolve) => {
-    try {
-      const request = query(db.transaction(store, 'readonly').objectStore(store));
-      request.onsuccess = () => resolve(ok(request.result));
-      request.onerror = () => resolve(fail(request.error));
-    } catch (error) {
-      resolve(fail(error));
-    }
-  });
 }
 
 function deletePhotosOfRound(photos: IDBObjectStore, roundId: string): void {
@@ -161,37 +106,13 @@ function createStores(db: IDBDatabase): void {
   db.createObjectStore(PHOTOS, { keyPath: 'id' }).createIndex(PHOTO_ROUND_INDEX, 'roundId');
 }
 
-/** The global indexedDB; reading it can throw (e.g. SecurityError in a sandboxed context). */
-function globalIndexedDb(): IDBFactory | undefined {
-  return globalThis.indexedDB;
-}
-
 /**
  * Opens (and on first use creates) the database. `factory` is the boundary tests replace;
  * it defaults to the global indexedDB, and its absence comes back as a failure.
  */
-export function openFacilityDb(factory?: IDBFactory): Promise<DbResult<FacilityDb>> {
-  return new Promise((resolve) => {
-    let request: IDBOpenDBRequest;
-    try {
-      const source = factory ?? globalIndexedDb();
-      if (!source) throw new Error('IndexedDB is not available');
-      request = source.open(FACILITY_DB_NAME, DB_VERSION);
-    } catch (error) {
-      resolve(fail(error));
-      return;
-    }
-    request.onupgradeneeded = () => {
-      try {
-        createStores(request.result);
-      } catch {
-        // Aborting the upgrade makes the open request fail, which onerror turns into a result.
-        request.transaction?.abort();
-      }
-    };
-    request.onsuccess = () => resolve(ok(wrap(request.result)));
-    request.onerror = () => resolve(fail(request.error));
-  });
+export async function openFacilityDb(factory?: IDBFactory): Promise<DbResult<FacilityDb>> {
+  const opened = await openDb(FACILITY_DB_NAME, DB_VERSION, createStores, factory);
+  return opened.ok ? ok(wrap(opened.value)) : fail(opened.error);
 }
 
 /**
