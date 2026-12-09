@@ -227,6 +227,24 @@ describe('App deleting a saved round', () => {
     await waitFor(async () => expect(await imageIds(ID)).toEqual([]));
   });
 
+  it('remembers the round before its images are deleted, and forgets it once they are', async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const actual = vi.mocked(deleteRoundImages).getMockImplementation();
+    vi.mocked(deleteRoundImages).mockImplementationOnce(async (id) => {
+      await gate;
+      if (!actual) throw new Error('no implementation');
+      return actual(id);
+    });
+    await savedWithPhoto();
+    expect(storedRounds()).toEqual([]);
+    expect(loadImageLeftovers()).toEqual([ID]);
+
+    release();
+    await waitFor(() => expect(loadImageLeftovers()).toEqual([]));
+    expect(await imageIds(ID)).toEqual([]);
+  });
+
   it('remembers images it could not delete and deletes them at the next launch', async () => {
     vi.mocked(deleteRoundImages).mockResolvedValueOnce(fail(new Error('busy')));
     const { unmount } = await savedWithPhoto();
