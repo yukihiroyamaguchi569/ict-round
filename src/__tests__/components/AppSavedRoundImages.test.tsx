@@ -1,0 +1,241 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, screen, waitFor } from '@testing-library/react';
+import { trackEvent } from '../../analytics';
+import { loadImageLeftovers } from '../../checklistStorage';
+import { fail } from '../../idb';
+import { roundSaveErrorMessage } from '../../roundData';
+import { readDraftRecord } from '../../roundDraftDb';
+import { addRoundImages, deleteRoundImages, readRoundImages } from '../../savedRoundDb';
+import { saveSavedRound } from '../../savedRoundStore';
+import {
+  homeButton,
+  isStartScreen,
+  leaveDialogHeading,
+  registerAppTestHooks,
+  renderApp,
+  reportRound,
+  saveButton,
+  saveSettled,
+  startRound,
+  storedRounds,
+  tab,
+  type User,
+} from './appTestHelpers';
+
+// See appStubs.tsx for why these screens are stubbed.
+vi.mock('../../components/PhotoForm', () => import('./appStubs').then((m) => ({ default: m.PhotoFormStub })));
+vi.mock('../../components/ReportPreview', () => import('./appStubs').then((m) => ({ default: m.ReportPreviewStub })));
+vi.mock('../../analytics', () => ({ trackEvent: vi.fn() }));
+// The real store and database, open to holding back or failing once.
+vi.mock('../../savedRoundStore', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../savedRoundStore')>();
+  return { ...actual, saveSavedRound: vi.fn(actual.saveSavedRound) };
+});
+vi.mock('../../savedRoundDb', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../savedRoundDb')>();
+  return { ...actual, addRoundImages: vi.fn(actual.addRoundImages), deleteRoundImages: vi.fn(actual.deleteRoundImages) };
+});
+
+registerAppTestHooks();
+const ID = '00000000-0000-4000-8000-000000000001';
+const IMAGE = 'data:image/jpeg;base64,AA';
+
+beforeEach(() => {
+  vi.mocked(trackEvent).mockClear();
+  vi.spyOn(crypto, 'randomUUID').mockReturnValue(ID);
+});
+afterEach(() => {
+  for (const mocked of [saveSavedRound, addRoundImages, deleteRoundImages]) vi.mocked(mocked).mockReset();
+});
+
+async function addGeneralPhoto(user: User) {
+  await user.click(tab('写真'));
+  await user.click(screen.getByRole('button', { name: '写真を追加' }));
+  await user.click(screen.getByRole('button', { name: 'stub-add' }));
+}
+
+async function imageIds(roundId: string): Promise<string[]> {
+  const read = await readRoundImages(roundId);
+  if (!read.ok) throw new Error('could not read the images');
+  return (read.value as { id: string }[]).map((image) => image.id);
+}
+
+/** Holds back the next save; the returned release lets it go on and waits until it has settled. */
+function holdSave() {
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  const actual = vi.mocked(saveSavedRound).getMockImplementation();
+  vi.mocked(saveSavedRound).mockImplementationOnce(async (saved) => {
+    await gate;
+    if (actual) await actual(saved);
+  });
+  return async () => {
+    act(() => release());
+    await saveSettled();
+  };
+}
+
+async function openFromList(user: User) {
+  await user.click(screen.getByRole('button', { name: /保存済みラウンドを開く/ }));
+  await user.click(screen.getByRole('button', { name: '開く' }));
+  await screen.findByRole('button', { name: 'レポート' });
+}
+
+describe('App saving a round with its photo images in IndexedDB', () => {
+  it('stores the record without images and the image in IndexedDB, and opens it again with the photo', async () => {
+    const { user } = renderApp();
+    await startRound(user);
+    await addGeneralPhoto(user);
+    await user.click(saveButton());
+    await saveSettled();
+
+    expect(storedRounds()[0].roundData.generalPhotos.map((p) => p.dataUrl)).toEqual(['']);
+    expect(await imageIds(ID)).toEqual(['p-new']);
+    await user.click(homeButton());
+    await openFromList(user);
+    expect((await reportRound(user)).generalPhotos.map((p) => p.dataUrl)).toEqual([IMAGE]);
+  });
+
+  it('keeps the earlier form where IndexedDB cannot be opened, and opens it again', async () => {
+    vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const { user } = renderApp();
+    await startRound(user);
+    await addGeneralPhoto(user);
+    await user.click(saveButton());
+    await saveSettled();
+
+    expect(storedRounds()[0].roundData.generalPhotos.map((p) => p.dataUrl)).toEqual([IMAGE]);
+    await user.click(homeButton());
+    await openFromList(user);
+    expect((await reportRound(user)).generalPhotos.map((p) => p.dataUrl)).toEqual([IMAGE]);
+  });
+
+  it('records a quota of the image write as quota, alerts and adds no record', async () => {
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    vi.mocked(addRoundImages).mockResolvedValueOnce(fail(new DOMException('full', 'QuotaExceededError')));
+    const { user } = renderApp();
+    await startRound(user);
+    await addGeneralPhoto(user);
+    await user.click(saveButton());
+    await saveSettled();
+
+    expect(alertSpy).toHaveBeenCalledWith(roundSaveErrorMessage('quota'));
+    expect(vi.mocked(trackEvent).mock.calls.filter(([name]) => name === 'round_save_error')).toEqual([
+      ['round_save_error', { reason: 'quota' }],
+    ]);
+    expect(storedRounds()).toEqual([]);
+  });
+});
+
+describe('App while a save runs', () => {
+  it('shows 保存中… with the save and home buttons disabled, then 保存済み', async () => {
+    const { user } = renderApp();
+    await startRound(user);
+    const release = holdSave();
+    await user.click(saveButton());
+
+    expect(saveButton()).toBeDisabled();
+    expect(saveButton()).toHaveTextContent('保存中…');
+    expect(homeButton()).toBeDisabled();
+    await release();
+    expect(saveButton()).toHaveTextContent('保存済み');
+    expect(homeButton()).toBeEnabled();
+  });
+
+  it('runs one save however often it is pressed, storing one record of a new round', async () => {
+    const { user } = renderApp();
+    await startRound(user);
+    const release = holdSave();
+    await user.click(saveButton());
+    await user.click(saveButton());
+    await release();
+
+    expect(saveSavedRound).toHaveBeenCalledTimes(1);
+    expect(storedRounds()).toHaveLength(1);
+  });
+
+  it('keeps input made during the save as unsaved, with its draft', async () => {
+    const { user } = renderApp();
+    await startRound(user);
+    const release = holdSave();
+    await user.click(saveButton());
+    await user.click(tab('総評'));
+    await user.type(screen.getByRole('textbox'), '保存中の入力');
+    await release();
+
+    expect(storedRounds()[0].roundData.overallEvaluation).toBe('');
+    await waitFor(async () => {
+      const draft = await readDraftRecord();
+      expect(draft.ok && draft.value?.roundData.overallEvaluation).toBe('保存中の入力');
+    }, { timeout: 2000 });
+    await user.click(homeButton());
+    expect(leaveDialogHeading()).toBeInTheDocument();
+  });
+
+  it('disables the leave dialog buttons while saving, then goes to the start screen', async () => {
+    const { user } = renderApp();
+    await startRound(user);
+    await user.click(tab('総評'));
+    await user.type(screen.getByRole('textbox'), '総評');
+    await user.click(homeButton());
+    const release = holdSave();
+    await user.click(screen.getByRole('button', { name: '保存して戻る' }));
+
+    expect(screen.getByRole('button', { name: '保存中…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '保存せずに戻る' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'キャンセル' })).toBeDisabled();
+    await release();
+    expect(isStartScreen()).toBe(true);
+  });
+
+  it('closes the leave dialog back to the round with the guidance when that save fails', async () => {
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    vi.mocked(saveSavedRound).mockRejectedValueOnce(new DOMException('full', 'QuotaExceededError'));
+    const { user } = renderApp();
+    await startRound(user);
+    await user.click(tab('総評'));
+    await user.type(screen.getByRole('textbox'), '総評');
+    await user.click(homeButton());
+    await user.click(screen.getByRole('button', { name: '保存して戻る' }));
+    await saveSettled();
+
+    expect(alertSpy).toHaveBeenCalledWith(roundSaveErrorMessage('quota'));
+    expect(leaveDialogHeading()).not.toBeInTheDocument();
+    expect(isStartScreen()).toBe(false);
+  });
+});
+
+describe('App deleting a saved round', () => {
+  async function savedWithPhoto() {
+    const view = renderApp();
+    await startRound(view.user);
+    await addGeneralPhoto(view.user);
+    await view.user.click(saveButton());
+    await saveSettled();
+    await view.user.click(homeButton());
+    await view.user.click(screen.getByRole('button', { name: /保存済みラウンドを開く/ }));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await view.user.click(screen.getByRole('button', { name: '削除' }));
+    return view;
+  }
+
+  it('deletes the record and its images', async () => {
+    await savedWithPhoto();
+    expect(storedRounds()).toEqual([]);
+    await waitFor(async () => expect(await imageIds(ID)).toEqual([]));
+  });
+
+  it('remembers images it could not delete and deletes them at the next launch', async () => {
+    vi.mocked(deleteRoundImages).mockResolvedValueOnce(fail(new Error('busy')));
+    const { unmount } = await savedWithPhoto();
+    await waitFor(() => expect(loadImageLeftovers()).toEqual([ID]));
+    expect(await imageIds(ID)).toEqual(['p-new']);
+
+    unmount();
+    renderApp();
+    await waitFor(() => expect(loadImageLeftovers()).toEqual([]));
+    expect(await imageIds(ID)).toEqual([]);
+  });
+});

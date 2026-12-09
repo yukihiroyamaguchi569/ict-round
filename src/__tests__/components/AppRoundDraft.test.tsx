@@ -25,6 +25,7 @@ import {
   storedRounds,
   stubFetch,
   tab,
+  saveSettled,
 } from './appTestHelpers';
 
 // See appStubs.tsx for why these screens are stubbed.
@@ -171,6 +172,7 @@ describe('App round draft: keeping and reopening', () => {
     await roundScreenOpened();
     expect(localStorage.getItem(ACTIVE_ID_KEY)).toBe('clinic');
     await user.click(saveButton());
+    await saveSettled();
     const rounds = storedRounds();
     expect(rounds.map((r) => r.id)).toEqual(['saved-1']);
     expect(rounds[0].roundData.checklistResults[0].rating).toBe('C');
@@ -184,6 +186,7 @@ describe('App round draft: when it is written and deleted', () => {
     await rateFirstItem(user);
     await waitForDraft(true);
     await user.click(saveButton());
+    await saveSettled();
     await waitForDraft(false);
   });
 
@@ -195,6 +198,7 @@ describe('App round draft: when it is written and deleted', () => {
     await waitForDraft(true);
     failSavingRounds(new DOMException('full', 'QuotaExceededError'));
     await user.click(saveButton());
+    await saveSettled();
     await pastWriteInterval();
     expect(await storedDraft()).not.toBeNull();
   });

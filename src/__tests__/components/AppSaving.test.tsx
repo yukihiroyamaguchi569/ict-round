@@ -20,6 +20,7 @@ import {
   rateFirstItem,
   failSavingRounds,
   registerAppTestHooks,
+  saveSettled,
 } from './appTestHelpers';
 
 // See appStubs.tsx for why these screens are stubbed.
@@ -41,6 +42,7 @@ describe('App saving a round', () => {
     await startRound(user);
     await rateFirstItem(user);
     await user.click(saveButton());
+    await saveSettled();
 
     expect(storedRounds()).toEqual([
       {
@@ -70,6 +72,7 @@ describe('App saving a round', () => {
     const { user } = renderApp();
     await startRound(user, '山田 花子', '');
     await user.click(saveButton());
+    await saveSettled();
 
     expect(storedRounds()[0].title).toBe(`山田 花子（${START_TIME}）`);
   });
@@ -79,9 +82,11 @@ describe('App saving a round', () => {
     const { user } = renderApp();
     await startRound(user);
     await user.click(saveButton());
+    await saveSettled();
     vi.setSystemTime(new Date('2026-10-05T22:30:00Z'));
     await rateFirstItem(user);
     await user.click(saveButton());
+    await saveSettled();
 
     expect(uuid).toHaveBeenCalledTimes(1);
     const rounds = storedRounds();
@@ -94,6 +99,7 @@ describe('App saving a round', () => {
     const { user } = renderApp();
     await startRound(user);
     await user.click(saveButton());
+    await saveSettled();
 
     expect(storedRounds()).toHaveLength(1);
     expect(saveErrorEvents()).toEqual([]);
@@ -110,6 +116,7 @@ describe('App saving a round', () => {
     await startRound(user);
     await rateFirstItem(user);
     await user.click(saveButton());
+    await saveSettled();
 
     expect(alertSpy).toHaveBeenCalledTimes(1);
     expect(alertSpy).toHaveBeenCalledWith(roundSaveErrorMessage(reason));
@@ -131,6 +138,7 @@ describe('App saving a round', () => {
     const { user } = renderApp();
     await startRound(user);
     await user.click(saveButton());
+    await saveSettled();
 
     expect(alertSpy).toHaveBeenCalledWith(roundSaveErrorMessage('other'));
     expect(saveErrorEvents()).toEqual([['round_save_error', { reason: 'other' }]]);
@@ -145,6 +153,7 @@ describe('App saving a round', () => {
       throw new RangeError('Invalid time value');
     });
     await user.click(saveButton());
+    await saveSettled();
 
     expect(alertSpy).toHaveBeenCalledWith(roundSaveErrorMessage('other'));
     expect(saveErrorEvents()).toEqual([['round_save_error', { reason: 'other' }]]);
@@ -158,10 +167,12 @@ describe('App saving a round', () => {
     await startRound(user);
     await rateFirstItem(user);
     await user.click(saveButton());
+    await saveSettled();
     expect(storedRounds()).toEqual([]);
 
     vi.mocked(Storage.prototype.setItem).mockRestore();
     await user.click(saveButton());
+    await saveSettled();
 
     expect(storedRounds()).toHaveLength(1);
     expect(storedRounds()[0].roundData.checklistResults[0].rating).toBe('A');
@@ -177,6 +188,7 @@ describe('App saving a round', () => {
     await rateFirstItem(user);
     await user.click(homeButton());
     await user.click(screen.getByRole('button', { name: '保存して戻る' }));
+    await saveSettled();
 
     expect(alertSpy).toHaveBeenCalledTimes(1);
     expect(alertSpy).toHaveBeenCalledWith(roundSaveErrorMessage('quota'));
@@ -219,6 +231,7 @@ describe('App saved rounds', () => {
     // Saving updates the opened entry.
     await rateFirstItem(user, 'A');
     await user.click(saveButton());
+    await saveSettled();
     expect(uuid).not.toHaveBeenCalled();
     const rounds = storedRounds();
     expect(rounds).toHaveLength(1);
