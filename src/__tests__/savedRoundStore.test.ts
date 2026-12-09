@@ -73,6 +73,21 @@ describe('loadSavedRoundData', () => {
     expect(await loadSavedRoundData(record, { factory })).toEqual(saved([photo('p1'), photo('p2')]).roundData);
   });
 
+  it('keeps the image in the record over one in IndexedDB, and fills in only the missing ones', async () => {
+    const factory = new IDBFactory();
+    const result = await addRoundImages(
+      'r1',
+      [
+        { id: 'p1', dataUrl: 'data:other' },
+        { id: 'p2', dataUrl: photo('p2').dataUrl },
+      ],
+      { factory },
+    );
+    if (!result.ok) throw new Error('could not store the images');
+    const record = saved([photo('p1'), photo('p2', '')]);
+    expect(await loadSavedRoundData(record, { factory })).toEqual(saved([photo('p1'), photo('p2')]).roundData);
+  });
+
   it('leaves out a photo whose image is in neither, and takes no image of another round', async () => {
     const factory = new IDBFactory();
     await store(factory, 'other', ['p2']);
