@@ -113,11 +113,13 @@ describe('App start screen: featuring the sample', () => {
 });
 
 describe('useRound marking this device as having used rounds', () => {
-  it('does not mark it when a sample round is saved through the hook', () => {
+  it('does not mark it when a sample round is saved through the hook', async () => {
     const { result } = renderHook(() => useRound());
     act(() => result.current.startSample({}));
-    const persist = vi.fn();
-    act(() => { result.current.save('default', persist); });
+    const persist = vi.fn(() => Promise.resolve());
+    await act(async () => {
+      expect(await result.current.save('default', persist)).toBe(true);
+    });
 
     expect(persist).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem(ROUND_USED_KEY)).toBeNull();
