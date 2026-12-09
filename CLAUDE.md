@@ -109,7 +109,7 @@ One line per file describing its role. When a PR adds, removes, or renames a fil
 ```text
 src/
   main.tsx                 Entry point; initializes analytics and mounts App
-  App.tsx                  Top-level screen switch (start / saved-rounds / round in progress); wires the hooks below to the screens, wraps ThemeProvider / IconProvider
+  App.tsx                  Shows the screen useRoundFlow picks (start / saved-rounds / round in progress) with its props, the "what's new" from useWhatsNew; wraps ThemeProvider / IconProvider
   types.ts                 Shared types: Rating, checklist definitions, Photo, RoundData, SavedRound, RoundExport
   checklistData.ts         Built-in default checklist (CHECKLIST_CATEGORIES) and item lookup helpers
   checklistImport.ts       Parses user checklists from CSV / .xlsx; file type by extension, the name from a sent CSV's name row, default name, SavedChecklist building
@@ -144,6 +144,7 @@ src/
   useInstallBanner.ts      Hook for the install banner: prompt vs iOS steps, hiding after acceptance or dismissal, and the analytics events
   useReportFile.ts         Hook pre-building the report .docx with embedded round data, share / download and whether either has completed; buildRoundExport and reportFileName pure helpers
   useSampleStart.ts        Hook starting the sample once its photos load; drops the start if a normal round was started or the start screen left meanwhile
+  useRoundFlow.ts          Hook for the screen shown and the ways between them: holds the checklist library, saved rounds, the round and the sample start; start a round / the sample, open a saved round (alert when its checklist is gone), delete one, go home, go to the saved round list
   useRound.ts              Hook for the round in progress: round data and its updates, start / sample start / resume / save, unsaved-change check, participant name carried to the next start, round_start event, round_save_error event (reason only) with the save-failure guidance; a sample round is never saved
   useSavedRounds.ts        Hook for saved rounds in localStorage: list, save (upsert), delete
   useChecklistLibrary.ts   Hook for the checklist library and the active checklist, synced with localStorage
