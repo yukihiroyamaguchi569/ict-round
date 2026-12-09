@@ -6,6 +6,7 @@
     "src/checklistImport.ts",
     "src/checklistStorage.ts",
     "src/roundDirty.ts",
+    "src/roundDraft.ts",
     "src/whatsNew.ts",
     "src/merge/mergeRounds.ts",
     "src/merge/loadRoundFile.ts",
