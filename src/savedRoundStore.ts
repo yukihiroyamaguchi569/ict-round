@@ -99,11 +99,17 @@ async function rollBackImages(id: string, options: DbOptions): Promise<void> {
   if (!pruned.ok && !record.stored) rememberLeftover(id);
 }
 
-/** Deletes the images of a saved round whose record is already gone; a failure is remembered for a retry. */
+/**
+ * Deletes the images of a saved round whose record is already gone. The id is remembered at once,
+ * before the delete runs, and forgotten once the images are deleted, so a retry at the next launch
+ * picks up a delete that failed or that the app was closed before.
+ */
 export function deleteSavedRoundImages(id: string, options: DbOptions = {}): Promise<void> {
+  rememberLeftover(id);
   return inQueue(async () => {
     const deleted = await deleteRoundImages(id, options);
-    if (!deleted.ok) rememberLeftover(id);
+    // Read again: other ids may have been remembered meanwhile.
+    if (deleted.ok) saveImageLeftovers(loadImageLeftovers().filter((leftover) => leftover !== id));
   });
 }
 
