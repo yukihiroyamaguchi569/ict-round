@@ -67,6 +67,32 @@ export function deleteSavedRound(id: string): void {
   writeSavedRounds(loadSavedRounds().filter((r) => r.id !== id));
 }
 
+export function loadSavedRound(id: string): SavedRound | undefined {
+  return loadSavedRounds().find((r) => r.id === id);
+}
+
+const IMAGE_LEFTOVERS_KEY = 'icn-round:saved-image-leftovers';
+
+/** Ids of saved rounds whose photo images could not be deleted yet; [] when none or unreadable. */
+export function loadImageLeftovers(): string[] {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(IMAGE_LEFTOVERS_KEY) ?? '[]');
+    return Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Replaces the list (removing the key when empty); a storage failure is ignored, not thrown. */
+export function saveImageLeftovers(ids: string[]): void {
+  try {
+    if (ids.length === 0) localStorage.removeItem(IMAGE_LEFTOVERS_KEY);
+    else localStorage.setItem(IMAGE_LEFTOVERS_KEY, JSON.stringify(ids));
+  } catch {
+    // Not remembered: the images stay until the round's id is saved or deleted again.
+  }
+}
+
 export function seedDefaultIfFirstRun(): SavedChecklist[] {
   const existing = loadLibrary();
   if (existing.length > 0) return existing;
