@@ -87,6 +87,7 @@ export function useRoundFlow() {
     viewSaved: () => { sample.abandon(); setScreen('saved-rounds'); },
     goHome: () => setScreen('start'),
     pendingDraft: draft.pending,
+    draftChecked: draft.checked,
     resumeDraft,
     discardDraft: draft.discard,
   };

@@ -25,6 +25,7 @@ function AppContent() {
         onStartSample={flow.startSample}
         onViewSaved={flow.viewSaved}
         draft={flow.pendingDraft}
+        draftChecked={flow.draftChecked}
         onRestoreDraft={flow.resumeDraft}
         onDiscardDraft={flow.discardDraft}
       />
