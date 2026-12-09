@@ -559,7 +559,7 @@ interface RoundExport {
 | `page_view` | 初回表示時（SPA のため実質1回） | gtag 標準項目 |
 | `pwa_install` | インストール検知時 | `method`（`appinstalled` / `standalone_first_launch`） |
 | `pwa_install_banner_click` | インストールバナーの操作 | `method`（ブラウザのインストール画面を出す `prompt` / iOS での手順の案内 `ios-manual`） |
-| `pwa_install_prompt_result` | インストールプロンプトの結果 | `outcome`（インストールした `accepted` / やめた `dismissed`） |
+| `pwa_install_prompt_result` | インストールプロンプトの結果 | `outcome`（インストールを選んだ `accepted` / やめた `dismissed`。インストールの完了は `pwa_install` で検知する） |
 | `pwa_install_banner_dismiss` | バナーを閉じた時 | `method`（`prompt` / `ios-manual`） |
 | `photo_add_attempt` | 写真追加画面で「撮影」または「ギャラリーから選択」を押した時 | `method`（`camera` / `gallery`） |
 | `photo_add_success` | 選択した写真の読み込みに成功した時 | `method`（`camera` / `gallery`）、`photo_age`（ファイルの最終更新時刻から選択時までの経過時間の区分。1 分以内 `under_1m` / 10 分以内 `1m_10m` / それより前 `over_10m`。端末の時計のずれで未来の時刻になった場合は `under_1m`。時刻そのものは送信しない。ブラウザによってはギャラリーから選んだファイルの最終更新時刻が選択した時刻になるため、撮影時期を正確に表す値ではなく、`method` と組み合わせて傾向を見るための値） |
