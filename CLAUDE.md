@@ -109,7 +109,7 @@ One line per file describing its role. When a PR adds, removes, or renames a fil
 ```text
 src/
   main.tsx                 Entry point; initializes analytics and mounts App
-  App.tsx                  Shows the screen useRoundFlow picks (start / saved-rounds / round in progress) with its props, the "what's new" from useWhatsNew; wraps ThemeProvider / IconProvider
+  App.tsx                  Shows the screen useRoundFlow picks (start / saved-rounds / round in progress) with its props, including the unfinished round's dialog; the "what's new" from useWhatsNew; wraps ThemeProvider / IconProvider
   types.ts                 Shared types: Rating, checklist definitions, Photo, RoundData, SavedRound, RoundExport
   checklistData.ts         Built-in default checklist (CHECKLIST_CATEGORIES) and item lookup helpers
   checklistImport.ts       Parses user checklists from CSV / .xlsx; file type by extension, the name from a sent CSV's name row, default name, SavedChecklist building
@@ -145,7 +145,7 @@ src/
   useReportFile.ts         Hook pre-building the report .docx with embedded round data, share / download and whether either has completed; buildRoundExport and reportFileName pure helpers
   useSampleStart.ts        Hook starting the sample once its photos load; drops the start if a normal round was started or the start screen left meanwhile
   useRoundDraft.ts         Hook keeping the round in progress as a draft (roundDraftDb): reads it once at launch (pending), writes by 500 ms after the first change not written yet without pushing that back (at once after a running write once it is due, and on hidden / pagehide), deletes the draft written or restored in this launch when nothing is to be kept, restore / discard / abandon; one queue for the database (a throw or reject counts as a failure); round_draft_error (reason only, once per mount), round_draft_restore / round_draft_discard
-  useRoundFlow.ts          Hook for the screen shown and the ways between them: holds the checklist library, saved rounds, the round and the sample start; start a round / the sample, open a saved round (alert when its checklist is gone), delete one, go home, go to the saved round list
+  useRoundFlow.ts          Hook for the screen shown and the ways between them: holds the checklist library, saved rounds, the round and the sample start; start a round / the sample, open a saved round (alert when its checklist is gone), delete one, go home, go to the saved round list; passes useRoundDraft what to keep (a real round changed since opened or saved, else null), drops its launch read on any of the three ways into a round, reopens the pending draft (alerts when its checklist is gone or it cannot be read) or discards it
   useRound.ts              Hook for the round in progress: round data and its updates, start / sample start / resume / restore of a draft / save, isDirty (reference check against the data as opened or saved), unsaved-change check, participant name carried to the next start, round_start event, round_save_error event (reason only) with the save-failure guidance; a sample round is never saved
   useSavedRounds.ts        Hook for saved rounds in localStorage: list, save (upsert), delete
   useChecklistLibrary.ts   Hook for the checklist library and the active checklist, synced with localStorage
@@ -158,7 +158,7 @@ src/
   index.css                Tailwind entry, theme CSS variables, utility classes, animations
   vite-env.d.ts            Vite type references
   components/
-    StartScreen.tsx        Start screen with the "what's new" dialog over it (keeps the start screen inert while open)
+    StartScreen.tsx        Start screen with the unfinished round's dialog over it, then the "what's new" dialog (keeps the start screen inert while either is open)
     RoundStart.tsx         Start screen: icon, title, version; inspector / ward name form with the saved rounds button, the "try the sample" button (prominent with no saved rounds, otherwise in the bottom links), the merge page link card, bottom links (user guide / about / introduce to a colleague / feedback, wrapping on narrow screens); holds useChecklistPicker and useAppShare and renders their dialogs outside .animate-page
     AppShareDialog.tsx     Dialog listing where to send the app's introduction (mail / LINE / X / copy link / other apps); state from useAppShare
     FeedbackLink.tsx       New-tab link to the pre-filled inquiry form, recording feedback_open with where it was opened from
@@ -238,7 +238,7 @@ src/
     mergeRounds.ts         Validates RoundExport and merges reports into department columns keyed by checklist item
     mergedDocx.ts          Builds the merged landscape .docx (item x department rating table, then evaluations and photos per department)
     mergedTableWidths.ts   Column width constants of the merged table and the readable department limit (shared by mergedDocx and mergeRounds)
-  __tests__/               Vitest tests: logic *.test.ts in node (setup.ts: in-memory localStorage), components/*.test.tsx in jsdom via Testing Library (setup.jsdom.ts; the App*.test.tsx files share components/appTestHelpers.tsx and stub the add-photo / report screens with components/appStubs.tsx, except AppSampleFeatured.test.tsx which keeps the real report screen); fixtures/ holds sample .xlsx, a tiny .jpg and roundDocx.ts (builds report .docx files with embedded round data)
+  __tests__/               Vitest tests: logic *.test.ts in node (setup.ts: in-memory localStorage), components/*.test.tsx in jsdom via Testing Library (setup.jsdom.ts, with an empty fake IndexedDB per test; the App*.test.tsx files share components/appTestHelpers.tsx and stub the add-photo / report screens with components/appStubs.tsx, except AppSampleFeatured.test.tsx which keeps the real report screen); fixtures/ holds sample .xlsx, a tiny .jpg and roundDocx.ts (builds report .docx files with embedded round data)
 merge.html                 HTML entry of the merge page (second Vite input in vite.config.ts)
 facility.html              HTML entry of the facility settings page (third Vite input; noindex while in development)
 e2e/                       Playwright E2E tests against the production build (helpers.ts holds the shared fixture, also as quietPage for a second browser context: suppresses the what's-new dialog / PWA banner, forces the download path, blocks external requests)
