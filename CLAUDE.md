@@ -173,7 +173,7 @@ src/
     ChecklistEditor.tsx    Full-screen editor to create or copy-and-edit a checklist on screen (logic in useChecklistEditor)
     ThemeSelector.tsx      Theme and icon picker (shown on the start screen)
     InstallBanner.tsx      PWA install prompt banner
-    RoundScreens.tsx       Screens of a round in progress: main screen, add-photo, report, leave confirmation; mounted fresh per round; holds useSaving and passes saving down
+    RoundScreens.tsx       Screens of a round in progress: main screen, add-photo, report, leave confirmation (the main screen behind it inert while it is open); mounted fresh per round; holds useSaving and passes saving down
     MainScreen.tsx         Main screen shell: header, body of the active tab, bottom tab bar
     MainHeader.tsx         Main screen header: home button, participant name inline edit, progress badge, help link (user guide in a new tab), save button with feedback (保存中… and disabled while saving, hidden for the sample), the home button disabled while saving, theme picker, sample banner
     BottomTabBar.tsx       Bottom tabs (checklist / photos / evaluation) and report button

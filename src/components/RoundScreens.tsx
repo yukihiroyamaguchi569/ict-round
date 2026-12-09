@@ -57,9 +57,11 @@ export default function RoundScreens({ round, categories, onSave, onExit }: Prop
     return <ReportPreview roundData={round.roundData} categories={categories} isSample={round.isSample} onBack={() => setScreen('main')} />;
   }
 
+  // The round sits in a plain block (no transform or overflow, so the header stays sticky and the tab
+  // bar fixed), out of reach while the leave dialog is open: input made then would be lost on leaving.
   return (
     <>
-      <MainScreen
+      <div inert={showLeaveDialog}><MainScreen
         roundData={round.roundData}
         isSample={round.isSample}
         categories={categories}
@@ -75,7 +77,7 @@ export default function RoundScreens({ round, categories, onSave, onExit }: Prop
         onSave={save}
         saving={saving}
         onHome={handleGoHome}
-      />
+      /></div>
       {showLeaveDialog && (
         <LeaveRoundDialog
           // On failure, back to the round so its report button is reachable.

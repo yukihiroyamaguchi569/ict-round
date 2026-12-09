@@ -193,6 +193,36 @@ describe('App while a save runs', () => {
     expect(isStartScreen()).toBe(true);
   });
 
+  it('keeps the round behind the leave dialog out of reach while it is open, saving or not', async () => {
+    const { user } = renderApp();
+    await startRound(user);
+    await user.click(tab('総評'));
+    await user.type(screen.getByRole('textbox'), '総評');
+    const evaluation = screen.getByRole('textbox');
+    await user.click(homeButton());
+
+    expect(evaluation.closest('[inert]')).not.toBeNull();
+    expect(tab('写真').closest('[inert]')).not.toBeNull();
+    expect(screen.getByRole('button', { name: '保存して戻る' }).closest('[inert]')).toBeNull();
+    const release = holdSave();
+    await user.click(screen.getByRole('button', { name: '保存して戻る' }));
+    expect(evaluation.closest('[inert]')).not.toBeNull();
+    await release();
+    expect(isStartScreen()).toBe(true);
+  });
+
+  it('lets the round be reached again once the leave dialog is cancelled', async () => {
+    const { user } = renderApp();
+    await startRound(user);
+    await user.click(tab('総評'));
+    await user.type(screen.getByRole('textbox'), '総評');
+    await user.click(homeButton());
+    await user.click(screen.getByRole('button', { name: 'キャンセル' }));
+
+    expect(screen.getByRole('textbox').closest('[inert]')).toBeNull();
+    expect(tab('写真').closest('[inert]')).toBeNull();
+  });
+
   it('closes the leave dialog back to the round with the guidance when that save fails', async () => {
     const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     vi.mocked(saveSavedRound).mockRejectedValueOnce(new DOMException('full', 'QuotaExceededError'));
