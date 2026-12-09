@@ -281,6 +281,7 @@ describe('roundSaveErrorMessage', () => {
     const message = roundSaveErrorMessage(reason);
     expect(message).toContain('入力した内容は、まだ画面に残っています。');
     expect(message).toContain('「レポート」ボタンから Word に出力');
+    expect(message).toContain('アプリを閉じたり開始画面に戻ったりする前に');
   });
 
   it('for quota explains the full storage and how to free space', () => {
