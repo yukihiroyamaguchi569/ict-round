@@ -13,6 +13,8 @@ import {
   buildSavedRound,
   buildPhoto,
   saveErrorMessage,
+  saveErrorReason,
+  roundSaveErrorMessage,
 } from '../roundData';
 import type { Photo, RoundData, SavedChecklist } from '../types';
 
@@ -249,6 +251,49 @@ describe('saveErrorMessage', () => {
   it('gives the generic message for a non-error value', () => {
     expect(saveErrorMessage('boom')).toBe(GENERIC_MESSAGE);
     expect(saveErrorMessage(undefined)).toBe(GENERIC_MESSAGE);
+  });
+});
+
+describe('saveErrorReason', () => {
+  it.each(['QuotaExceededError', 'NS_ERROR_DOM_QUOTA_REACHED'])('is quota for a DOMException named %s', (name) => {
+    expect(saveErrorReason(new DOMException('full', name))).toBe('quota');
+  });
+
+  it('is other for another DOMException', () => {
+    expect(saveErrorReason(new DOMException('denied', 'SecurityError'))).toBe('other');
+  });
+
+  it('is other for an Error named like a quota error', () => {
+    const err = new Error('full');
+    err.name = 'QuotaExceededError';
+    expect(saveErrorReason(err)).toBe('other');
+  });
+
+  it('is other for a non-error value', () => {
+    expect(saveErrorReason('boom')).toBe('other');
+    expect(saveErrorReason(undefined)).toBe('other');
+    expect(saveErrorReason(null)).toBe('other');
+  });
+});
+
+describe('roundSaveErrorMessage', () => {
+  it.each(['quota', 'other'] as const)('for %s says the input is still on screen and points to the report', (reason) => {
+    const message = roundSaveErrorMessage(reason);
+    expect(message).toContain('入力した内容は、まだ画面に残っています。');
+    expect(message).toContain('「レポート」ボタンから Word に出力');
+  });
+
+  it('for quota explains the full storage and how to free space', () => {
+    const message = roundSaveErrorMessage('quota');
+    expect(message.startsWith('保存容量の上限に達したため、この端末に保存できませんでした。\n\n')).toBe(true);
+    expect(message).toContain('開始画面の「保存済みラウンド」から古いラウンドを削除');
+  });
+
+  it('for other asks to try again and does not mention saved rounds', () => {
+    const message = roundSaveErrorMessage('other');
+    expect(message.startsWith('保存に失敗しました。しばらくしてからもう一度お試しください。\n\n')).toBe(true);
+    expect(message).not.toContain('保存済みラウンド');
+    expect(message).not.toContain('保存容量');
   });
 });
 

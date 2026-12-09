@@ -103,11 +103,31 @@ export function buildSavedRound(id: string, roundData: RoundData, checklistId: s
   return { id, title: savedRoundTitle(roundData), savedAt, version: 1, checklistId, roundData };
 }
 
-/** Message for a failed save; running out of storage gets advice on freeing space. */
-export function saveErrorMessage(err: unknown): string {
+export type SaveErrorReason = 'quota' | 'other';
+
+/** Whether a failed save ran out of storage ('quota') or failed for another reason. */
+export function saveErrorReason(err: unknown): SaveErrorReason {
   const quotaExceeded =
     err instanceof DOMException && (err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED');
-  return quotaExceeded
+  return quotaExceeded ? 'quota' : 'other';
+}
+
+/** Message for a failed save; running out of storage gets advice on freeing space. */
+export function saveErrorMessage(err: unknown): string {
+  return saveErrorReason(err) === 'quota'
     ? '保存容量の上限に達したため保存できませんでした。写真の枚数を減らすか、「保存済みラウンド」から不要なデータを削除してください。'
     : '保存に失敗しました。しばらくしてからもう一度お試しください。';
+}
+
+/**
+ * Message for a failed save of a round in progress: the input is still on screen,
+ * so it points to exporting the report before closing the app or leaving the round.
+ */
+export function roundSaveErrorMessage(reason: SaveErrorReason): string {
+  return reason === 'quota'
+    ? '保存容量の上限に達したため、この端末に保存できませんでした。\n\n' +
+        '入力した内容は、まだ画面に残っています。アプリを閉じたり開始画面に戻ったりする前に、「レポート」ボタンから Word に出力してください。写真もコメントも残ります。\n\n' +
+        '空きを増やすには、このラウンドの写真を減らすか、レポートを出力したあとで、開始画面の「保存済みラウンド」から古いラウンドを削除してください。'
+    : '保存に失敗しました。しばらくしてからもう一度お試しください。\n\n' +
+        '入力した内容は、まだ画面に残っています。アプリを閉じる前に、「レポート」ボタンから Word に出力しておくと、写真もコメントも残ります。';
 }
