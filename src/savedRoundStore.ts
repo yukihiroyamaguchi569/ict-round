@@ -117,7 +117,8 @@ export function retryImageLeftovers(options: DbOptions = {}): Promise<void> {
 
 async function retryNow(options: DbOptions): Promise<void> {
   const ids = loadImageLeftovers();
-  if (ids.length === 0) return;
+  // Where IndexedDB cannot be opened, trying every id would only wait on each.
+  if (ids.length === 0 || !(await canOpenSavedRoundDb(options))) return;
   const done = new Set<string>();
   for (const id of ids) if (await settleLeftover(id, options)) done.add(id);
   // Read again: a delete during the retry may have added an id.

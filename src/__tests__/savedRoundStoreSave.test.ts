@@ -344,3 +344,12 @@ describe('saved rounds that cannot be read', () => {
     expect(loadImageLeftovers()).toEqual(['r1']);
   });
 });
+
+describe('retryImageLeftovers where IndexedDB cannot be opened', () => {
+  it('tries no delete and keeps the list', async () => {
+    saveImageLeftovers(['a', 'b']);
+    await retryImageLeftovers({});
+    expect(deleteRoundImages).not.toHaveBeenCalled();
+    expect(loadImageLeftovers()).toEqual(['a', 'b']);
+  });
+});
