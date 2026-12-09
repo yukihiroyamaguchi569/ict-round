@@ -267,3 +267,40 @@ describe('retryImageLeftovers', () => {
     expect(loadImageLeftovers()).toEqual(['a', 'added']);
   });
 });
+
+describe('one queue for the changes of records and images', () => {
+  it('starts a save of an id only after a running retry for it has finished', async () => {
+    const options = fresh();
+    await addRoundImages('r1', [{ id: 'old', dataUrl: 'data:old' }], options);
+    saveImageLeftovers(['r1']);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const actual = vi.mocked(deleteRoundImages).getMockImplementation();
+    vi.mocked(deleteRoundImages).mockImplementationOnce(async (id, opts) => {
+      await gate;
+      if (!actual) throw new Error('no implementation');
+      return actual(id, opts);
+    });
+    const retrying = retryImageLeftovers(options);
+    await vi.waitFor(() => expect(deleteRoundImages).toHaveBeenCalledTimes(1));
+    const saving = saveSavedRound(round(['p1']), options);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(addRoundImages).toHaveBeenCalledTimes(1); // only the setup above
+
+    release();
+    await Promise.all([retrying, saving]);
+    expect(recordDataUrls('r1')).toEqual(['']);
+    expect(await storedIds('r1', options)).toEqual(['p1']);
+  });
+
+  it('runs the next change after one that rejected', async () => {
+    const options = fresh();
+    await saveSavedRound(round(['p1'], [], 'other'), options);
+    failRecordWrites();
+    const failing = saveSavedRound(round(['p1']), options);
+    const deleting = deleteSavedRoundImages('other', options);
+    await expect(failing).rejects.toBe(QUOTA);
+    await deleting;
+    expect(await storedIds('other', options)).toEqual([]);
+  });
+});

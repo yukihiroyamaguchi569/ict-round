@@ -34,6 +34,17 @@ function photoIds(roundData: RoundData): string[] {
   return stripImages(roundData).images.map((image) => image.id);
 }
 
+// The changes of records and images together run one after another, so a retry cannot delete the
+// images a save of the same id has just added. Other tabs are not covered.
+let queue: Promise<unknown> = Promise.resolve();
+
+/** Runs `task` once every change queued before it has settled; a rejection does not stop the queue. */
+function inQueue<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
 /** Remembers a round id whose images could not be deleted, for retryImageLeftovers. */
 function rememberLeftover(id: string): void {
   const ids = loadImageLeftovers();
@@ -46,7 +57,11 @@ function rememberLeftover(id: string): void {
  * record keeps its images, as before. Rejects with the original error (so a quota can be told apart);
  * a record that fails to be written leaves the images added for it deleted again.
  */
-export async function saveSavedRound(saved: SavedRound, options: DbOptions = {}): Promise<void> {
+export function saveSavedRound(saved: SavedRound, options: DbOptions = {}): Promise<void> {
+  return inQueue(() => saveNow(saved, options));
+}
+
+async function saveNow(saved: SavedRound, options: DbOptions): Promise<void> {
   if (!(await canOpenSavedRoundDb(options))) {
     upsertSavedRound(saved);
     return;
@@ -73,16 +88,22 @@ async function rollBackImages(id: string, options: DbOptions): Promise<void> {
 }
 
 /** Deletes the images of a saved round whose record is already gone; a failure is remembered for a retry. */
-export async function deleteSavedRoundImages(id: string, options: DbOptions = {}): Promise<void> {
-  const deleted = await deleteRoundImages(id, options);
-  if (!deleted.ok) rememberLeftover(id);
+export function deleteSavedRoundImages(id: string, options: DbOptions = {}): Promise<void> {
+  return inQueue(async () => {
+    const deleted = await deleteRoundImages(id, options);
+    if (!deleted.ok) rememberLeftover(id);
+  });
 }
 
 /**
  * Deletes the images remembered as left over, without opening IndexedDB when there are none. An id
  * whose record is stored again (saved again under the same id) is dropped without deleting.
  */
-export async function retryImageLeftovers(options: DbOptions = {}): Promise<void> {
+export function retryImageLeftovers(options: DbOptions = {}): Promise<void> {
+  return inQueue(() => retryNow(options));
+}
+
+async function retryNow(options: DbOptions): Promise<void> {
   const ids = loadImageLeftovers();
   if (ids.length === 0) return;
   const done = new Set<string>();
