@@ -1,6 +1,6 @@
 import { IDBFactory, IDBObjectStore as FakeObjectStore } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadImageLeftovers, loadSavedRound, saveImageLeftovers, upsertSavedRound } from '../checklistStorage';
+import { deleteSavedRound, loadImageLeftovers, loadSavedRound, saveImageLeftovers, upsertSavedRound } from '../checklistStorage';
 import { fail, type DbOptions } from '../idb';
 import { deleteRoundImages, pruneRoundImages, readRoundImages, addRoundImages } from '../savedRoundDb';
 import { deleteSavedRoundImages, loadSavedRoundData, retryImageLeftovers, saveSavedRound } from '../savedRoundStore';
@@ -311,6 +311,29 @@ describe('one queue for the changes of records and images', () => {
     await Promise.all([retrying, saving]);
     expect(recordDataUrls('r1')).toEqual(['']);
     expect(await storedIds('r1', options)).toEqual(['p1']);
+  });
+
+  it('keeps remembering a round deleted during a retry that drops its id, when its delete then fails', async () => {
+    const options = fresh();
+    await saveSavedRound(round(['p1'], [], 'x'), options);
+    saveImageLeftovers(['x', 'y']);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    vi.mocked(deleteRoundImages).mockImplementation(async (id) => {
+      if (id === 'y') await gate;
+      // The delete of x, queued behind the retry, fails.
+      return id === 'x' ? fail(new Error('busy')) : { ok: true, value: undefined };
+    });
+    // The retry drops x (its record is stored) and waits on y.
+    const retrying = retryImageLeftovers(options);
+    await vi.waitFor(() => expect(deleteRoundImages).toHaveBeenCalledWith('y', options));
+    deleteSavedRound('x');
+    const deleting = deleteSavedRoundImages('x', options);
+
+    release();
+    await Promise.all([retrying, deleting]);
+    expect(loadImageLeftovers()).toEqual(['x']);
+    expect(await storedIds('x', options)).toEqual(['p1']);
   });
 
   it('runs the next change after one that rejected', async () => {

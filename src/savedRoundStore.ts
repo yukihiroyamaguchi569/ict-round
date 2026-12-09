@@ -105,8 +105,11 @@ async function rollBackImages(id: string, options: DbOptions): Promise<void> {
  * picks up a delete that failed or that the app was closed before.
  */
 export function deleteSavedRoundImages(id: string, options: DbOptions = {}): Promise<void> {
+  // Once now, in case the app closes before the queue reaches the delete; once more when it does,
+  // in case a retry queued before it dropped the id meanwhile (its record was still stored then).
   rememberLeftover(id);
   return inQueue(async () => {
+    rememberLeftover(id);
     const deleted = await deleteRoundImages(id, options);
     // Read again: other ids may have been remembered meanwhile.
     if (deleted.ok) saveImageLeftovers(loadImageLeftovers().filter((leftover) => leftover !== id));
