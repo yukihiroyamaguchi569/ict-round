@@ -6,8 +6,8 @@ import { loadSavedRounds, upsertSavedRound, deleteSavedRound } from './checklist
 export function useSavedRounds() {
   const [savedRounds, setSavedRounds] = useState<SavedRound[]>(() => loadSavedRounds());
 
-  /** Adds or replaces the round. Throws when storage fails (e.g. quota), leaving the list as it was. */
-  const save = (round: SavedRound) => {
+  /** Adds or replaces the round. Rejects when storage fails (e.g. quota), leaving the list as it was. */
+  const save = async (round: SavedRound): Promise<void> => {
     upsertSavedRound(round);
     setSavedRounds(loadSavedRounds());
   };

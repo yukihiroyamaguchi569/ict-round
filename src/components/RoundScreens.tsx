@@ -12,7 +12,7 @@ type MainTab = 'checklist' | 'photos' | 'evaluation';
 interface Props {
   round: ReturnType<typeof useRound>;
   categories: ChecklistCategory[];
-  onSave: () => boolean;
+  onSave: () => Promise<boolean>;
   onExit: () => void;
 }
 
@@ -75,11 +75,8 @@ export default function RoundScreens({ round, categories, onSave, onExit }: Prop
       />
       {showLeaveDialog && (
         <LeaveRoundDialog
-          onSaveAndLeave={() => {
-            if (onSave()) onExit();
-            // On failure, back to the round so its report button is reachable.
-            else setShowLeaveDialog(false);
-          }}
+          // On failure, back to the round so its report button is reachable.
+          onSaveAndLeave={() => void onSave().then((saved) => (saved ? onExit() : setShowLeaveDialog(false)))}
           onLeave={onExit}
           onCancel={() => setShowLeaveDialog(false)}
         />

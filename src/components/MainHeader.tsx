@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIcon } from '../IconContext';
 import type { ChecklistCategory, ChecklistItemResult, RoundData } from '../types';
 import { getTotalItems } from '../checklistData';
@@ -10,7 +10,7 @@ interface Props {
   categories: ChecklistCategory[];
   isSample: boolean;
   onInspectorChange: (name: string) => void;
-  onSave: () => boolean;
+  onSave: () => Promise<boolean>;
   onHome: () => void;
 }
 
@@ -154,8 +154,16 @@ function HelpLink() {
 }
 
 /** Save button that shows "保存済み" for 2 seconds after a successful save. */
-function SaveButton({ onSave }: { onSave: () => boolean }) {
+function SaveButton({ onSave }: { onSave: () => Promise<boolean> }) {
   const [savedFeedback, setSavedFeedback] = useState(false);
+  // The header can go away while a save runs; then the result shows nothing.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   // The timer is cleared on unmount so it never updates a header that is gone.
   useEffect(() => {
@@ -168,9 +176,9 @@ function SaveButton({ onSave }: { onSave: () => boolean }) {
     <button
       type="button"
       onClick={() => {
-        const ok = onSave();
-        if (!ok) return;
-        setSavedFeedback(true);
+        void onSave().then((ok) => {
+          if (ok && mounted.current) setSavedFeedback(true);
+        });
       }}
       className="flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full transition-colors"
       style={

@@ -33,9 +33,9 @@ function roundEdits(setRoundData: Dispatch<SetStateAction<RoundData>>) {
 }
 
 /** Builds the round and hands it to persist; on failure of either records round_save_error, alerts and returns false. */
-function persistRound(build: () => SavedRound, persist: (saved: SavedRound) => void): boolean {
+async function persistRound(build: () => SavedRound, persist: (saved: SavedRound) => Promise<void>): Promise<boolean> {
   try {
-    persist(build());
+    await persist(build());
   } catch (err) {
     const reason = saveErrorReason(err);
     trackEvent('round_save_error', { reason });
@@ -95,10 +95,11 @@ export function useRound() {
       setCarriedInspectorName(draft.roundData.inspectorName);
     },
     /** Saves through persist, reusing the saved round's id; on failure records round_save_error, alerts and returns false. */
-    save: (checklistId: string, persist: (saved: SavedRound) => void): boolean => {
+    save: async (checklistId: string, persist: (saved: SavedRound) => Promise<void>): Promise<boolean> => {
       const id = savedRoundId ?? crypto.randomUUID();
+      // What follows a successful save uses the round as it was when the save started.
       const build = () => buildSavedRound(id, roundData, checklistId, new Date().toISOString());
-      if (!persistRound(build, persist)) return false;
+      if (!(await persistRound(build, persist))) return false;
       setSavedRoundId(id);
       setCleanData(roundData);
       savedSnapshotRef.current = snapshotRound(roundData);
