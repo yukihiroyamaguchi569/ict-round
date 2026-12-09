@@ -18,6 +18,7 @@ import {
 import { buildSampleRound, type SamplePhotoImages } from './sampleRound';
 import { trackEvent } from './analytics';
 import { markRoundsUsed } from './roundUsage';
+import type { RoundDraft } from './roundDraft';
 
 /** Input updates of the round's checklist ratings, photos and evaluation. */
 function roundEdits(setRoundData: Dispatch<SetStateAction<RoundData>>) {
@@ -56,9 +57,13 @@ export function useRound() {
   // The participant name pre-filled on the next start screen
   const [carriedInspectorName, setCarriedInspectorName] = useState('');
   const savedSnapshotRef = useRef('');
+  // The round data as opened or last saved; the round updates always return a new object, so a
+  // different reference means a change since. null: changed since (a restored draft).
+  const [cleanData, setCleanData] = useState<RoundData | null>(EMPTY_ROUND);
 
   const open = (data: RoundData, id: string | null, sample = false) => {
     setRoundData(data);
+    setCleanData(data);
     savedSnapshotRef.current = snapshotRound(data);
     setSavedRoundId(id);
     setIsSample(sample);
@@ -69,6 +74,8 @@ export function useRound() {
     savedRoundId,
     isSample,
     carriedInspectorName,
+    /** Changed since opened or last saved; a cheap check for every render, unlike hasUnsavedChanges. */
+    isDirty: roundData !== cleanData,
     start: (checklist: SavedChecklist, name: string, wardName: string) => {
       open(createRound(checklist, name, wardName, formatStartTime(new Date())), null);
       setCarriedInspectorName(name);
@@ -80,12 +87,20 @@ export function useRound() {
       trackEvent('round_start', { sample: true });
     },
     resume: (saved: SavedRound) => open(saved.roundData, saved.id),
+    /** Reopens a draft left unfinished; it counts as unsaved until saved. */
+    restore: (draft: RoundDraft) => {
+      open(draft.roundData, draft.savedRoundId);
+      setCleanData(null);
+      savedSnapshotRef.current = '';
+      setCarriedInspectorName(draft.roundData.inspectorName);
+    },
     /** Saves through persist, reusing the saved round's id; on failure records round_save_error, alerts and returns false. */
     save: (checklistId: string, persist: (saved: SavedRound) => void): boolean => {
       const id = savedRoundId ?? crypto.randomUUID();
       const build = () => buildSavedRound(id, roundData, checklistId, new Date().toISOString());
       if (!persistRound(build, persist)) return false;
       setSavedRoundId(id);
+      setCleanData(roundData);
       savedSnapshotRef.current = snapshotRound(roundData);
       if (!isSample) markRoundsUsed();
       return true;
