@@ -267,3 +267,89 @@ describe('retryImageLeftovers', () => {
     expect(loadImageLeftovers()).toEqual(['a', 'added']);
   });
 });
+
+describe('one queue for the changes of records and images', () => {
+  it('starts a save of an id only after a running retry for it has finished', async () => {
+    const options = fresh();
+    await addRoundImages('r1', [{ id: 'old', dataUrl: 'data:old' }], options);
+    saveImageLeftovers(['r1']);
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const actual = vi.mocked(deleteRoundImages).getMockImplementation();
+    vi.mocked(deleteRoundImages).mockImplementationOnce(async (id, opts) => {
+      await gate;
+      if (!actual) throw new Error('no implementation');
+      return actual(id, opts);
+    });
+    const retrying = retryImageLeftovers(options);
+    await vi.waitFor(() => expect(deleteRoundImages).toHaveBeenCalledTimes(1));
+    const saving = saveSavedRound(round(['p1']), options);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(addRoundImages).toHaveBeenCalledTimes(1); // only the setup above
+
+    release();
+    await Promise.all([retrying, saving]);
+    expect(recordDataUrls('r1')).toEqual(['']);
+    expect(await storedIds('r1', options)).toEqual(['p1']);
+  });
+
+  it('runs the next change after one that rejected', async () => {
+    const options = fresh();
+    await saveSavedRound(round(['p1'], [], 'other'), options);
+    failRecordWrites();
+    const failing = saveSavedRound(round(['p1']), options);
+    const deleting = deleteSavedRoundImages('other', options);
+    await expect(failing).rejects.toBe(QUOTA);
+    await deleting;
+    expect(await storedIds('other', options)).toEqual([]);
+  });
+});
+
+describe('saved rounds that cannot be read', () => {
+  it.each([
+    ['getItem throws', () => {
+      const original = localStorage.getItem.bind(localStorage);
+      vi.spyOn(localStorage, 'getItem').mockImplementation((key) => {
+        if (key === ROUNDS_KEY) throw new DOMException('denied', 'SecurityError');
+        return original(key);
+      });
+    }],
+    ['the list is not an array', (set: Storage['setItem']) => {
+      set(ROUNDS_KEY, '{"id":"r1"}');
+    }],
+  ])('rolling back deletes no image and remembers the id when %s', async (_label, breakList) => {
+    const options = fresh();
+    await saveSavedRound(round(['p1']), options);
+    const original = localStorage.setItem.bind(localStorage);
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key === ROUNDS_KEY) {
+        breakList(original);
+        throw QUOTA;
+      }
+      original(key, value);
+    });
+    await expect(saveSavedRound(round(['p1', 'p2']), options)).rejects.toBe(QUOTA);
+    vi.restoreAllMocks();
+    expect(await storedIds('r1', options)).toEqual(['p1', 'p2']);
+    expect(loadImageLeftovers()).toEqual(['r1']);
+  });
+
+  it('a retry deletes no image and keeps the id when the list cannot be read', async () => {
+    const options = fresh();
+    await addRoundImages('r1', [{ id: 'p1', dataUrl: 'data:p1' }], options);
+    saveImageLeftovers(['r1']);
+    localStorage.setItem(ROUNDS_KEY, 'not json');
+    await retryImageLeftovers(options);
+    expect(await storedIds('r1', options)).toEqual(['p1']);
+    expect(loadImageLeftovers()).toEqual(['r1']);
+  });
+});
+
+describe('retryImageLeftovers where IndexedDB cannot be opened', () => {
+  it('tries no delete and keeps the list', async () => {
+    saveImageLeftovers(['a', 'b']);
+    await retryImageLeftovers({});
+    expect(deleteRoundImages).not.toHaveBeenCalled();
+    expect(loadImageLeftovers()).toEqual(['a', 'b']);
+  });
+});

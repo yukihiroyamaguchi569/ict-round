@@ -162,6 +162,31 @@ describe('保存済みラウンドを 1 件読む', () => {
     expect(loadSavedRound('r2')?.roundData.inspectorName).toBe('佐藤');
     expect(loadSavedRound('r3')).toBeUndefined();
   });
+
+  it('キーが無ければ、読めた空の一覧として undefined', () => {
+    expect(loadSavedRound('r1')).toBeUndefined();
+  });
+
+  it('オブジェクトでない要素は飛ばす', () => {
+    localStorage.setItem(ROUNDS_KEY, JSON.stringify([null, 'r1', 1, makeRound('r1')]));
+    expect(loadSavedRound('r1')?.id).toBe('r1');
+  });
+
+  it.each([
+    ['壊れた JSON', 'not json'],
+    ['配列でない JSON', '{"id":"r1"}'],
+  ])('%s なら、記録が無いと取り違えないよう投げる', (_label, raw) => {
+    localStorage.setItem(ROUNDS_KEY, raw);
+    expect(() => loadSavedRound('r1')).toThrow();
+  });
+
+  it('getItem が投げたら投げる', () => {
+    const getItem = vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    expect(() => loadSavedRound('r1')).toThrow();
+    getItem.mockRestore();
+  });
 });
 
 describe('画像の消し残し', () => {
