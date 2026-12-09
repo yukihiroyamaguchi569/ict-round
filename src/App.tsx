@@ -24,6 +24,9 @@ function AppContent() {
         onStart={flow.startRound}
         onStartSample={flow.startSample}
         onViewSaved={flow.viewSaved}
+        draft={flow.pendingDraft}
+        onRestoreDraft={flow.resumeDraft}
+        onDiscardDraft={flow.discardDraft}
       />
     );
   }
