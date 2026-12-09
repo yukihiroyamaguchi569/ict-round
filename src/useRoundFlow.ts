@@ -68,6 +68,7 @@ export function useRoundFlow() {
   };
 
   const deleteSavedRound = (id: string) => {
+    opening.abandon();
     saved.remove(id);
     round.forgetSavedRound(id);
   };

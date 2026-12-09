@@ -120,6 +120,22 @@ describe('App dropping a saved round load overtaken by a later action', () => {
     expect((await roundOnScreen(user)).inspectorName).toBe('鈴木');
   });
 
+  it('does not open the round when it was deleted while it loaded', async () => {
+    storeRounds([strippedRound()]);
+    await storeImage('saved-1');
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { user } = renderApp();
+    await openList(user);
+    const release = holdLoad();
+    await user.click(openButtonOf(savedRound().title));
+    await user.click(screen.getByRole('button', { name: '削除' }));
+    expect(screen.getByText('保存済みラウンドはありません')).toBeInTheDocument();
+
+    await release();
+    expect(listHeading()).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'レポート' })).not.toBeInTheDocument();
+  });
+
   it('does not open the round when the start screen was reached while it loaded', async () => {
     storeRounds([strippedRound()]);
     await storeImage('saved-1');
