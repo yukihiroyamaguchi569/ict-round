@@ -54,10 +54,19 @@ function createWriter(run: Run, intervalMs: number, db: DraftDbOptions | undefin
     if (!ready || !dirty || writing || timer !== undefined) return;
     timer = setTimeout(flush, Math.max(0, dueAt - performance.now()));
   };
+  // owns turns false only once the delete is known to have succeeded with nothing new to keep.
+  const clear = () => {
+    void run(() => clearDraft(db)).then((r) => { if (r.ok && latest === null) owns = false; });
+  };
   const flush = () => {
     cancel();
     const draft = latest;
-    if (!ready || !dirty || !draft) return;
+    // Nothing to keep but a draft of this launch still stored (its delete failed): try again.
+    if (!draft) {
+      if (owns) clear();
+      return;
+    }
+    if (!ready || !dirty) return;
     // Asked to write now (hidden / pagehide) while a write runs: write as soon as it ends.
     if (writing) {
       dueAt = 0;
@@ -71,7 +80,8 @@ function createWriter(run: Run, intervalMs: number, db: DraftDbOptions | undefin
 
   return {
     flush,
-    cancel,
+    // Stopped (unmounted) until started again: a write still running ends without booking the next.
+    stop: () => { ready = false; cancel(); },
     start: () => { ready = true; schedule(); },
     own: () => { owns = true; },
     setCurrent(draft: RoundDraft | null) {
@@ -84,9 +94,7 @@ function createWriter(run: Run, intervalMs: number, db: DraftDbOptions | undefin
       }
       cancel();
       dirty = false;
-      if (!owns) return;
-      owns = false;
-      void run(() => clearDraft(db));
+      if (owns) clear();
     },
   };
 }
@@ -108,7 +116,7 @@ function createKeeper({ intervalMs = WRITE_INTERVAL_MS, db }: RoundDraftOptions)
         writer.start();
       });
     },
-    stop: () => { generation += 1; writer.cancel(); },
+    stop: () => { generation += 1; writer.stop(); },
     abandon: () => { generation += 1; writer.start(); },
     async restore(): Promise<RoundDraft | null> {
       const r = await run(() => readDraft(db));

@@ -6,7 +6,10 @@ interface Props {
   onDiscard: () => Promise<void>;
 }
 
-/** Offers the round left unfinished on this device. Not closed by Escape: one of the two must be chosen. */
+/**
+ * Offers the round left unfinished on this device. Not closed by Escape: one of the two must be chosen.
+ * Making the screen behind inert is the caller's job (StartScreen), as with WhatsNewDialog.
+ */
 export default function RoundDraftDialog({ title, onRestore, onDiscard }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);

@@ -200,6 +200,20 @@ describe('writing', () => {
     expect(written()).toEqual(['v1', 'v2']);
   });
 
+  it('does not write after unmount a change made during a write still running', async () => {
+    const slow = deferred<DbResult<void>>();
+    vi.mocked(writeDraft).mockReturnValueOnce(slow.promise);
+    const { rerender, unmount } = renderDraft();
+    await advance(0);
+    rerender({ current: draft(1) });
+    await advance(500);
+    rerender({ current: draft(2) });
+    unmount();
+    slow.resolve(ok(undefined));
+    await advance(2000);
+    expect(written()).toEqual(['v1']);
+  });
+
   it('stops the timer on unmount', async () => {
     const { rerender, unmount } = renderDraft();
     await advance(0);
@@ -234,6 +248,50 @@ describe('clearing', () => {
     await advance(0);
     expect(clearDraft).not.toHaveBeenCalled();
     slow.resolve(ok(undefined));
+    await advance(0);
+    expect(clearDraft).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('retrying a failed delete', () => {
+  async function writtenThenCleared() {
+    const view = renderDraft();
+    await advance(0);
+    view.rerender({ current: draft(1) });
+    await advance(500);
+    view.rerender({ current: null });
+    await advance(0);
+    return view;
+  }
+
+  function pagehide() {
+    window.dispatchEvent(new Event('pagehide'));
+  }
+
+  it('tries the delete again on pagehide after it failed, and not once it succeeded', async () => {
+    vi.mocked(clearDraft).mockResolvedValueOnce(fail(new Error('broken')));
+    await writtenThenCleared();
+    expect(clearDraft).toHaveBeenCalledTimes(1);
+    pagehide();
+    await advance(0);
+    expect(clearDraft).toHaveBeenCalledTimes(2);
+    pagehide();
+    await advance(0);
+    expect(clearDraft).toHaveBeenCalledTimes(2);
+  });
+
+  it('tries the delete again when the page is hidden after it failed', async () => {
+    vi.mocked(clearDraft).mockResolvedValueOnce(fail(new Error('broken')));
+    await writtenThenCleared();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await advance(0);
+    expect(clearDraft).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not delete again on pagehide after the delete succeeded', async () => {
+    await writtenThenCleared();
+    pagehide();
     await advance(0);
     expect(clearDraft).toHaveBeenCalledTimes(1);
   });
