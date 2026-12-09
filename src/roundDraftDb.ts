@@ -86,9 +86,16 @@ export function readDraft(options: DraftDbOptions = {}): Promise<DbResult<RoundD
  * Replaces the draft in one transaction: adds the images not stored yet (stored ones are not
  * written again), deletes the images of photos no longer in the draft, then puts the record.
  * On any failure the transaction is aborted and the previous draft stays as it was.
+ * A draft that does not match its type at run time fails before the database is opened.
  */
 export function writeDraft(draft: RoundDraft, options: DraftDbOptions = {}): Promise<DbResult<void>> {
-  const { record, images } = toStoredDraft(draft);
+  let stored: ReturnType<typeof toStoredDraft>;
+  try {
+    stored = toStoredDraft(draft);
+  } catch (error) {
+    return Promise.resolve(fail(error));
+  }
+  const { record, images } = stored;
   const wanted = new Set<IDBValidKey>(images.map((image) => image.id));
   return withDb(options, (db) =>
     write(db, [DRAFT, IMAGES], (tx) => {

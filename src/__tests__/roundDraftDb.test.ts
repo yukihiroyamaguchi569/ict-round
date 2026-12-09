@@ -141,6 +141,19 @@ describe('writeDraft and reading back', () => {
     expect(await rawRead(options.factory, 'images', 'getAllKeys')).toEqual(['p1']);
   });
 
+  it('fails without throwing for a malformed draft, and keeps the previous draft', async () => {
+    const options = fresh();
+    const previous = draft(['p1'], ['g1']);
+    unwrap(await writeDraft(previous, options));
+    // A round from an older saved version may not match the type at run time.
+    const malformed = draft(['p2']);
+    Reflect.deleteProperty(malformed.roundData, 'checklistResults');
+    const result = await writeDraft(malformed, options);
+    expect(result.ok).toBe(false);
+    expect(unwrap(await readDraft(options))).toEqual(previous);
+    expect((await rawRead(options.factory, 'images', 'getAllKeys')).sort()).toEqual(['g1', 'p1']);
+  });
+
   it('clearDraft empties both stores, and reading afterwards returns null', async () => {
     const options = fresh();
     unwrap(await writeDraft(draft(['p1'], ['g1']), options));
