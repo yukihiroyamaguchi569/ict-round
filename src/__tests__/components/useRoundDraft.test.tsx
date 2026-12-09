@@ -16,6 +16,29 @@ vi.mock('../../roundDraftDb', () => ({
 registerDraftHookTestHooks();
 
 describe('launch read', () => {
+  it.each([
+    ['a draft found', ok(STORED)],
+    ['none', ok(null)],
+    ['a failed read', fail<StoredDraft | null>(new Error('broken'))],
+  ])('is checked only once the read settles, with %s', async (_name, outcome) => {
+    const read = deferred<DbResult<StoredDraft | null>>();
+    vi.mocked(readDraftRecord).mockReturnValue(read.promise);
+    const { result } = renderDraft();
+    await advance(1000);
+    expect(result.current.checked).toBe(false);
+    read.resolve(outcome);
+    await advance(0);
+    expect(result.current.checked).toBe(true);
+  });
+
+  it('is checked at once on abandon, before the read settles', async () => {
+    vi.mocked(readDraftRecord).mockReturnValue(new Promise(() => {}));
+    const { result } = renderDraft();
+    expect(result.current.checked).toBe(false);
+    act(() => result.current.abandon());
+    expect(result.current.checked).toBe(true);
+  });
+
   it('offers a draft found at launch as pending', async () => {
     vi.mocked(readDraftRecord).mockResolvedValue(ok(STORED));
     const { result } = renderDraft();
@@ -268,6 +291,7 @@ describe('StrictMode', () => {
     const { result, rerender } = renderDraft({ strict: true });
     await advance(0);
     expect(result.current.pending).toEqual(STORED);
+    expect(result.current.checked).toBe(true);
     expect(clearDraft).not.toHaveBeenCalled();
     rerender({ current: draft(1) });
     await advance(500);

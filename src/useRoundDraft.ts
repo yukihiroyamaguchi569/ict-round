@@ -117,11 +117,12 @@ function createKeeper({ intervalMs = WRITE_INTERVAL_MS, db }: RoundDraftOptions)
   return {
     flush: writer.flush,
     setCurrent: writer.setCurrent,
-    load(onFound: (draft: StoredDraft) => void) {
+    /** onSettled gets the draft found, or null when there is none or it could not be read. */
+    load(onSettled: (draft: StoredDraft | null) => void) {
       const current = ++generation;
       void run(() => readDraftRecord(db)).then((r) => {
         if (current !== generation) return;
-        if (r.ok && r.value) onFound(r.value);
+        onSettled(r.ok ? r.value : null);
         writer.start();
       });
     },
@@ -146,13 +147,18 @@ function createKeeper({ intervalMs = WRITE_INTERVAL_MS, db }: RoundDraftOptions)
 export function useRoundDraft(current: RoundDraft | null, options: RoundDraftOptions = {}) {
   const [keeper] = useState(() => createKeeper(options));
   const [pending, setPending] = useState<StoredDraft | null>(null);
+  // The launch read has settled (found, none or failed) or was abandoned.
+  const [checked, setChecked] = useState(false);
   // `current` is a new object on every render; its parts tell whether it changed.
   const roundData = current?.roundData;
   const checklistId = current?.checklistId;
   const savedRoundId = current?.savedRoundId;
 
   useEffect(() => {
-    keeper.load(setPending);
+    keeper.load((found) => {
+      if (found) setPending(found);
+      setChecked(true);
+    });
     const flushIfHidden = () => {
       if (document.visibilityState === 'hidden') keeper.flush();
     };
@@ -172,6 +178,7 @@ export function useRoundDraft(current: RoundDraft | null, options: RoundDraftOpt
 
   return {
     pending,
+    checked,
     /** Reads the draft with its images; null (pending kept) when it cannot be read. */
     restore: async (): Promise<RoundDraft | null> => {
       const draft = await keeper.restore();
@@ -192,6 +199,7 @@ export function useRoundDraft(current: RoundDraft | null, options: RoundDraftOpt
     abandon: () => {
       keeper.abandon();
       setPending(null);
+      setChecked(true);
     },
   };
 }
