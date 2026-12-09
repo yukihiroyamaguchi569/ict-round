@@ -55,7 +55,7 @@ function setup(overrides: Partial<Props> = {}) {
     onEvaluationChange: vi.fn(),
     onInspectorChange: vi.fn(),
     onReport: vi.fn(),
-    onSave: vi.fn(() => true),
+    onSave: vi.fn(() => Promise.resolve(true)),
     onHome: vi.fn(),
     ...overrides,
   };
@@ -168,11 +168,17 @@ describe('MainScreen header: participant name', () => {
   });
 });
 
+/** Lets the save's promise settle, as the button acts on its result. */
+async function saveSettled(): Promise<void> {
+  await act(async () => {});
+}
+
 describe('MainScreen header: save feedback', () => {
-  it('shows 保存済み for 2 seconds after a successful save', () => {
+  it('shows 保存済み for 2 seconds after a successful save', async () => {
     vi.useFakeTimers();
     const { props } = setup();
     fireEvent.click(saveButton());
+    await saveSettled();
 
     expect(props.onSave).toHaveBeenCalledTimes(1);
     expect(saveButton()).toHaveTextContent('保存済み');
@@ -184,31 +190,35 @@ describe('MainScreen header: save feedback', () => {
     expect(saveButton()).toHaveStyle({ backgroundColor: 'var(--t-primary-light)' });
   });
 
-  it('leaves no timer behind when the header is unmounted during the feedback', () => {
+  it('leaves no timer behind when the header is unmounted during the feedback', async () => {
     vi.useFakeTimers();
     const { unmount } = setup();
     fireEvent.click(saveButton());
+    await saveSettled();
     expect(vi.getTimerCount()).toBe(1);
 
     unmount();
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('shows no feedback when the save fails', () => {
+  it('shows no feedback when the save fails', async () => {
     vi.useFakeTimers();
-    setup({ onSave: vi.fn(() => false) });
+    setup({ onSave: vi.fn(() => Promise.resolve(false)) });
     fireEvent.click(saveButton());
+    await saveSettled();
 
     expect(saveButton()).toHaveTextContent(/^保存$/);
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('a second save does not extend the feedback started by the first', () => {
+  it('a second save does not extend the feedback started by the first', async () => {
     vi.useFakeTimers();
     const { props } = setup();
     fireEvent.click(saveButton());
+    await saveSettled();
     act(() => vi.advanceTimersByTime(1000));
     fireEvent.click(saveButton());
+    await saveSettled();
 
     expect(props.onSave).toHaveBeenCalledTimes(2);
     act(() => vi.advanceTimersByTime(1000));

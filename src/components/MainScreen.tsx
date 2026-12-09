@@ -21,7 +21,7 @@ interface Props {
   onEvaluationChange: (text: string) => void;
   onInspectorChange: (name: string) => void;
   onReport: () => void;
-  onSave: () => boolean;
+  onSave: () => Promise<boolean>;
   onHome: () => void;
 }
 

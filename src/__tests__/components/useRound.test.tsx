@@ -40,23 +40,23 @@ describe('useRound isDirty', () => {
     expect(result.current.isDirty).toBe(false);
   });
 
-  it('turns true on a change and false again after a successful save', () => {
+  it('turns true on a change and false again after a successful save', async () => {
     const { result } = renderHook(() => useRound());
     act(() => result.current.start(CHECKLIST, 'Inspector', 'Ward'));
     act(() => result.current.changeRating('h1', 'A'));
     expect(result.current.isDirty).toBe(true);
-    act(() => {
-      expect(result.current.save('ward', () => {})).toBe(true);
+    await act(async () => {
+      expect(await result.current.save('ward', async () => {})).toBe(true);
     });
     expect(result.current.isDirty).toBe(false);
   });
 
-  it('stays true when the save fails', () => {
+  it('stays true when the save fails', async () => {
     const { result } = renderHook(() => useRound());
     act(() => result.current.start(CHECKLIST, 'Inspector', 'Ward'));
     act(() => result.current.changeEvaluation('text'));
-    act(() => {
-      const failed = result.current.save('ward', () => {
+    await act(async () => {
+      const failed = await result.current.save('ward', () => {
         throw new DOMException('full', 'QuotaExceededError');
       });
       expect(failed).toBe(false);
@@ -85,12 +85,14 @@ describe('useRound restore', () => {
     expect(result.current.carriedInspectorName).toBe('Inspector');
   });
 
-  it('counts as saved once saved, under the same saved round id', () => {
+  it('counts as saved once saved, under the same saved round id', async () => {
     const { result } = renderHook(() => useRound());
     act(() => result.current.restore(draft()));
     const persisted: SavedRound[] = [];
-    act(() => {
-      result.current.save('ward', (saved) => persisted.push(saved));
+    await act(async () => {
+      await result.current.save('ward', async (saved) => {
+        persisted.push(saved);
+      });
     });
     expect(persisted.map((s) => s.id)).toEqual(['saved-1']);
     expect(result.current.isDirty).toBe(false);
