@@ -69,7 +69,7 @@ describe('App sample round: in progress', () => {
     const { user } = renderApp();
     await startSample(user);
 
-    expect(screen.queryByRole('button', { name: '保存' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^保存(中…|済み)?$/ })).not.toBeInTheDocument();
     expect(screen.getByText(/参加者: サンプル 太郎・【サンプル】3階東病棟/)).toBeInTheDocument();
     const report = await openReport(user);
     // The library seeded for these tests is '病棟用'; the sample ignores it.

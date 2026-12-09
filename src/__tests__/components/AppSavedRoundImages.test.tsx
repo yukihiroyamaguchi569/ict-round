@@ -183,7 +183,10 @@ describe('App while a save runs', () => {
     const release = holdSave();
     await user.click(screen.getByRole('button', { name: '保存して戻る' }));
 
-    expect(screen.getByRole('button', { name: '保存中…' })).toBeDisabled();
+    // The dialog's 保存して戻る and the header's save button both read 保存中….
+    const saving = screen.getAllByRole('button', { name: '保存中…' });
+    expect(saving).toHaveLength(2);
+    for (const button of saving) expect(button).toBeDisabled();
     expect(screen.getByRole('button', { name: '保存せずに戻る' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'キャンセル' })).toBeDisabled();
     await release();

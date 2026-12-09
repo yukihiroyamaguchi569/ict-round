@@ -9,7 +9,7 @@ test('保存したラウンドはトップに戻ってリロードした後も�
   await page.getByRole('textbox').fill('・保存テスト用の総評です。');
 
   // The "保存済み" feedback disappears after 2 seconds, so the save is checked by the count after reload instead.
-  await page.getByRole('button', { name: '保存', exact: true }).click();
+  await saveButton(page).click();
 
   // Saved, so going home does not ask about unsaved changes.
   await page.getByRole('button', { name: 'トップ画面に戻る' }).click();
@@ -29,6 +29,11 @@ test('保存したラウンドはトップに戻ってリロードした後も�
   await bottomTab(page, '総評').click();
   await expect(page.getByRole('textbox')).toHaveValue('・保存テスト用の総評です。');
 });
+
+/** The save button; its name follows its label (保存, 保存中…, 保存済み). */
+function saveButton(page: Page) {
+  return page.getByRole('button', { name: /^保存(中…|済み)?$/ });
+}
 
 const PHOTO_COMMENT = '保存する写真';
 
@@ -83,8 +88,8 @@ async function saveRoundWithPhoto(page: Page) {
   await page.getByLabel('コメント').fill(PHOTO_COMMENT);
   await submit.click();
   await expect(page.getByText(PHOTO_COMMENT)).toBeVisible();
-  await page.getByRole('button', { name: '保存', exact: true }).click();
-  await expect(page.getByRole('button', { name: '保存', exact: true })).toHaveText('保存済み');
+  await saveButton(page).click();
+  await expect(saveButton(page)).toHaveText('保存済み');
 }
 
 async function openSavedRound(page: Page) {
@@ -141,8 +146,8 @@ test('写真が記録に入った今までの形の保存済みラウンドも�
   const [roundId] = Object.keys(await recordPhotos(page));
 
   await openSavedRound(page);
-  await page.getByRole('button', { name: '保存', exact: true }).click();
-  await expect(page.getByRole('button', { name: '保存', exact: true })).toHaveText('保存済み');
+  await saveButton(page).click();
+  await expect(saveButton(page)).toHaveText('保存済み');
   expect((await recordPhotos(page))[roundId].map((p) => p.dataUrl)).toEqual(['']);
   expect(await storedImages(page)).toHaveLength(1);
 });

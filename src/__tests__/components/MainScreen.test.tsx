@@ -86,7 +86,7 @@ function inspectorInput() {
 }
 
 function saveButton() {
-  return screen.getByRole('button', { name: '保存' });
+  return screen.getByRole('button', { name: /^保存(中…|済み)?$/ });
 }
 
 function tab(label: string) {
@@ -188,6 +188,18 @@ describe('MainScreen header: save feedback', () => {
     act(() => vi.advanceTimersByTime(1));
     expect(saveButton()).toHaveTextContent(/^保存$/);
     expect(saveButton()).toHaveStyle({ backgroundColor: 'var(--t-primary-light)' });
+  });
+
+  it('names the button after its label, so a screen reader hears 保存中…, 保存済み and 保存 again', async () => {
+    vi.useFakeTimers();
+    const { rerender } = setup({ saving: true });
+    expect(screen.getByRole('button', { name: '保存中…' })).toBeDisabled();
+    rerender({ saving: false });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await saveSettled();
+    expect(screen.getByRole('button', { name: '保存済み' })).toBeEnabled();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(screen.getByRole('button', { name: '保存' })).toBeEnabled();
   });
 
   it('leaves no timer behind when the header is unmounted during the feedback', async () => {

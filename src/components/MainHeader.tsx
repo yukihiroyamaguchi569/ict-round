@@ -193,7 +193,6 @@ function SaveButton({ onSave, saving }: { onSave: () => Promise<boolean>; saving
           : { backgroundColor: 'var(--t-primary-light)', color: 'var(--t-primary)' }
       }
       disabled={saving}
-      aria-label="保存"
     >
       {savedFeedback ? (
         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
