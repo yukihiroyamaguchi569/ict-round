@@ -117,7 +117,7 @@ src/
   checklistSend.ts         sendChecklist: the CSV file to the OS share sheet without an await (download when sharing is unavailable or fails other than a cancel), checklist_send event with the method only
   checklistEditor.ts       Editor draft model and conversion of a draft into a new checklist (validation, item IDs)
   localId.ts               newLocalId: local ID for photos and imported checklists (random + time, base 36)
-  idb.ts                   IndexedDB helpers independent of any database: DbResult, openDb (name, version, upgrade, injectable factory), readwrite write and single-request read; withDb: opens with a timeout (3 s by default; a connection opening later is closed), runs one operation and closes the connection whatever the outcome; never throw (withDb passes on a throw from the operation)
+  idb.ts                   IndexedDB helpers independent of any database: DbResult, openDb (name, version, upgrade, injectable factory), readwrite write and single-request read; withDb: opens with a timeout (3 s by default; a connection opening later is closed), runs one operation and closes the connection whatever the outcome; never throw themselves (withDb passes on a throw / reject from the work it is given)
   checklistStorage.ts      localStorage I/O: checklist library, active checklist ID, saved rounds
   roundDirty.ts            Unsaved-change detection via round snapshots
   sampleRound.ts           Pure builder of the sample round (built-in checklist, fixed ratings / evaluation, sample participant and ward) and the bundled sample photo definitions
