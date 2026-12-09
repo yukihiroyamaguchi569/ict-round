@@ -5,6 +5,7 @@ import MainScreen from './MainScreen';
 import PhotoForm from './PhotoForm';
 import ReportPreview from './ReportPreview';
 import LeaveRoundDialog from './LeaveRoundDialog';
+import { useSaving } from '../useSaving';
 
 type Screen = 'main' | 'photo-add' | 'report';
 type MainTab = 'checklist' | 'photos' | 'evaluation';
@@ -25,6 +26,7 @@ export default function RoundScreens({ round, categories, onSave, onExit }: Prop
   const [activeMainTab, setActiveMainTab] = useState<MainTab>('checklist');
   const [photoContext, setPhotoContext] = useState<{ itemId?: string } | null>(null);
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
+  const { saving, save } = useSaving(onSave);
 
   const handleAddPhoto = (photo: Photo) => {
     round.addPhoto(photo, photoContext?.itemId);
@@ -70,13 +72,15 @@ export default function RoundScreens({ round, categories, onSave, onExit }: Prop
         onEvaluationChange={round.changeEvaluation}
         onInspectorChange={round.changeInspector}
         onReport={() => setScreen('report')}
-        onSave={onSave}
+        onSave={save}
+        saving={saving}
         onHome={handleGoHome}
       />
       {showLeaveDialog && (
         <LeaveRoundDialog
           // On failure, back to the round so its report button is reachable.
-          onSaveAndLeave={() => void onSave().then((saved) => (saved ? onExit() : setShowLeaveDialog(false)))}
+          onSaveAndLeave={() => void save().then((saved) => (saved ? onExit() : setShowLeaveDialog(false)))}
+          saving={saving}
           onLeave={onExit}
           onCancel={() => setShowLeaveDialog(false)}
         />

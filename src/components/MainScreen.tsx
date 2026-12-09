@@ -22,6 +22,8 @@ interface Props {
   onInspectorChange: (name: string) => void;
   onReport: () => void;
   onSave: () => Promise<boolean>;
+  /** A save is running: the save and home buttons are disabled. */
+  saving?: boolean;
   onHome: () => void;
 }
 
@@ -39,6 +41,7 @@ export default function MainScreen({
   onInspectorChange,
   onReport,
   onSave,
+  saving = false,
   onHome,
 }: Props) {
   const totalPhotoCount =
@@ -54,6 +57,7 @@ export default function MainScreen({
         isSample={isSample}
         onInspectorChange={onInspectorChange}
         onSave={onSave}
+        saving={saving}
         onHome={onHome}
       />
 
