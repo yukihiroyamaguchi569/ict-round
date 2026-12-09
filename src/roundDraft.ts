@@ -52,7 +52,8 @@ export function toStoredDraft(draft: RoundDraft): { record: StoredDraft; images:
 export function attachImages(record: StoredDraft, images: unknown[]): RoundDraft {
   const dataUrls = new Map<string, string>();
   for (const image of images) {
-    if (isRecord(image) && typeof image.id === 'string' && typeof image.dataUrl === 'string') {
+    // An empty dataUrl is no image: the photo would show and export as a broken image.
+    if (isRecord(image) && typeof image.id === 'string' && typeof image.dataUrl === 'string' && image.dataUrl !== '') {
       dataUrls.set(image.id, image.dataUrl);
     }
   }

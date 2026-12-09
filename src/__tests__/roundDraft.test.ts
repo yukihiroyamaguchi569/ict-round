@@ -67,6 +67,14 @@ describe('toStoredDraft and attachImages', () => {
     expect(restored.roundData.generalPhotos).toEqual([]);
   });
 
+  it('leaves out a photo whose only image has an empty dataUrl, and keeps the others', () => {
+    const { record, images } = toStoredDraft(draft());
+    const emptied = images.map((image) => (image.id === 'p2' ? { id: 'p2', dataUrl: '' } : image));
+    const restored = attachImages(record, emptied);
+    expect(restored.roundData.checklistResults[0].photos.map((p) => p.id)).toEqual(['p1']);
+    expect(restored.roundData.generalPhotos.map((p) => p.id)).toEqual(['g1']);
+  });
+
   it('ignores images of no photo and malformed image records', () => {
     const { record, images } = toStoredDraft(draft());
     const extra = [{ id: 'other', dataUrl: 'x' }, null, 'p1', { id: 'p1' }, { id: 1, dataUrl: 'x' }, { dataUrl: 'x' }];
