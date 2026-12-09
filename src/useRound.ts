@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Photo, Rating, RoundData, SavedChecklist, SavedRound } from './types';
 import { snapshotRound, hasUnsavedChanges } from './roundDirty';
 import {
@@ -18,6 +18,31 @@ import {
 import { buildSampleRound, type SamplePhotoImages } from './sampleRound';
 import { trackEvent } from './analytics';
 import { markRoundsUsed } from './roundUsage';
+
+/** Input updates of the round's checklist ratings, photos and evaluation. */
+function roundEdits(setRoundData: Dispatch<SetStateAction<RoundData>>) {
+  return {
+    changeRating: (itemId: string, rating: Rating) => setRoundData((prev) => setRating(prev, itemId, rating)),
+    addPhoto: (photo: Photo, itemId?: string) => setRoundData((prev) => addPhoto(prev, photo, itemId)),
+    deleteItemPhoto: (itemId: string, photoId: string) =>
+      setRoundData((prev) => deleteItemPhoto(prev, itemId, photoId)),
+    deleteGeneralPhoto: (photoId: string) => setRoundData((prev) => deleteGeneralPhoto(prev, photoId)),
+    changeEvaluation: (text: string) => setRoundData((prev) => setEvaluation(prev, text)),
+  };
+}
+
+/** Hands the round to persist; on failure records round_save_error, alerts and returns false. */
+function persistRound(saved: SavedRound, persist: (saved: SavedRound) => void): boolean {
+  try {
+    persist(saved);
+  } catch (err) {
+    const reason = saveErrorReason(err);
+    trackEvent('round_save_error', { reason });
+    alert(roundSaveErrorMessage(reason));
+    return false;
+  }
+  return true;
+}
 
 /**
  * The round being recorded: its data, which saved round it came from or was saved as,
@@ -58,14 +83,7 @@ export function useRound() {
     /** Saves through persist, reusing the saved round's id; on failure records round_save_error, alerts and returns false. */
     save: (checklistId: string, persist: (saved: SavedRound) => void): boolean => {
       const id = savedRoundId ?? crypto.randomUUID();
-      try {
-        persist(buildSavedRound(id, roundData, checklistId, new Date().toISOString()));
-      } catch (err) {
-        const reason = saveErrorReason(err);
-        trackEvent('round_save_error', { reason });
-        alert(roundSaveErrorMessage(reason));
-        return false;
-      }
+      if (!persistRound(buildSavedRound(id, roundData, checklistId, new Date().toISOString()), persist)) return false;
       setSavedRoundId(id);
       savedSnapshotRef.current = snapshotRound(roundData);
       if (!isSample) markRoundsUsed();
@@ -75,12 +93,7 @@ export function useRound() {
       if (savedRoundId === id) setSavedRoundId(null);
     },
     hasUnsavedChanges: () => !isSample && hasUnsavedChanges(roundData, savedSnapshotRef.current),
-    changeRating: (itemId: string, rating: Rating) => setRoundData((prev) => setRating(prev, itemId, rating)),
-    addPhoto: (photo: Photo, itemId?: string) => setRoundData((prev) => addPhoto(prev, photo, itemId)),
-    deleteItemPhoto: (itemId: string, photoId: string) =>
-      setRoundData((prev) => deleteItemPhoto(prev, itemId, photoId)),
-    deleteGeneralPhoto: (photoId: string) => setRoundData((prev) => deleteGeneralPhoto(prev, photoId)),
-    changeEvaluation: (text: string) => setRoundData((prev) => setEvaluation(prev, text)),
+    ...roundEdits(setRoundData),
     changeInspector: (name: string) => {
       setRoundData((prev) => setInspectorName(prev, name));
       if (!isSample) setCarriedInspectorName(name);
