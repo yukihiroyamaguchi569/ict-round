@@ -253,6 +253,50 @@ describe('clearing', () => {
   });
 });
 
+describe('retrying a failed delete', () => {
+  async function writtenThenCleared() {
+    const view = renderDraft();
+    await advance(0);
+    view.rerender({ current: draft(1) });
+    await advance(500);
+    view.rerender({ current: null });
+    await advance(0);
+    return view;
+  }
+
+  function pagehide() {
+    window.dispatchEvent(new Event('pagehide'));
+  }
+
+  it('tries the delete again on pagehide after it failed, and not once it succeeded', async () => {
+    vi.mocked(clearDraft).mockResolvedValueOnce(fail(new Error('broken')));
+    await writtenThenCleared();
+    expect(clearDraft).toHaveBeenCalledTimes(1);
+    pagehide();
+    await advance(0);
+    expect(clearDraft).toHaveBeenCalledTimes(2);
+    pagehide();
+    await advance(0);
+    expect(clearDraft).toHaveBeenCalledTimes(2);
+  });
+
+  it('tries the delete again when the page is hidden after it failed', async () => {
+    vi.mocked(clearDraft).mockResolvedValueOnce(fail(new Error('broken')));
+    await writtenThenCleared();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    document.dispatchEvent(new Event('visibilitychange'));
+    await advance(0);
+    expect(clearDraft).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not delete again on pagehide after the delete succeeded', async () => {
+    await writtenThenCleared();
+    pagehide();
+    await advance(0);
+    expect(clearDraft).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('restore and discard', () => {
   it('restore returns the draft with its images, clears pending and records the event without parameters', async () => {
     vi.mocked(readDraftRecord).mockResolvedValue(ok(STORED));
