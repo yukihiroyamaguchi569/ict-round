@@ -67,8 +67,18 @@ export function deleteSavedRound(id: string): void {
   writeSavedRounds(loadSavedRounds().filter((r) => r.id !== id));
 }
 
+/**
+ * The saved round stored under that id; undefined when there is none (no list counts as empty).
+ * Throws when the list cannot be read, so that is never taken for a missing record.
+ */
 export function loadSavedRound(id: string): SavedRound | undefined {
-  return loadSavedRounds().find((r) => r.id === id);
+  const raw = localStorage.getItem(ROUNDS_KEY);
+  if (raw === null) return undefined;
+  const rounds: unknown = JSON.parse(raw);
+  if (!Array.isArray(rounds)) throw new Error('the saved round list is not an array');
+  const found: unknown = rounds.find((r: unknown) => typeof r === 'object' && r !== null && 'id' in r && r.id === id);
+  // Shaped like the rest of the list, which loadSavedRounds hands out unchecked as well.
+  return found as SavedRound | undefined;
 }
 
 const IMAGE_LEFTOVERS_KEY = 'icn-round:saved-image-leftovers';

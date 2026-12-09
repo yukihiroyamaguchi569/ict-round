@@ -304,3 +304,43 @@ describe('one queue for the changes of records and images', () => {
     expect(await storedIds('other', options)).toEqual([]);
   });
 });
+
+describe('saved rounds that cannot be read', () => {
+  it.each([
+    ['getItem throws', () => {
+      const original = localStorage.getItem.bind(localStorage);
+      vi.spyOn(localStorage, 'getItem').mockImplementation((key) => {
+        if (key === ROUNDS_KEY) throw new DOMException('denied', 'SecurityError');
+        return original(key);
+      });
+    }],
+    ['the list is not an array', (set: Storage['setItem']) => {
+      set(ROUNDS_KEY, '{"id":"r1"}');
+    }],
+  ])('rolling back deletes no image and remembers the id when %s', async (_label, breakList) => {
+    const options = fresh();
+    await saveSavedRound(round(['p1']), options);
+    const original = localStorage.setItem.bind(localStorage);
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+      if (key === ROUNDS_KEY) {
+        breakList(original);
+        throw QUOTA;
+      }
+      original(key, value);
+    });
+    await expect(saveSavedRound(round(['p1', 'p2']), options)).rejects.toBe(QUOTA);
+    vi.restoreAllMocks();
+    expect(await storedIds('r1', options)).toEqual(['p1', 'p2']);
+    expect(loadImageLeftovers()).toEqual(['r1']);
+  });
+
+  it('a retry deletes no image and keeps the id when the list cannot be read', async () => {
+    const options = fresh();
+    await addRoundImages('r1', [{ id: 'p1', dataUrl: 'data:p1' }], options);
+    saveImageLeftovers(['r1']);
+    localStorage.setItem(ROUNDS_KEY, 'not json');
+    await retryImageLeftovers(options);
+    expect(await storedIds('r1', options)).toEqual(['p1']);
+    expect(loadImageLeftovers()).toEqual(['r1']);
+  });
+});

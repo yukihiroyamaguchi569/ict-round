@@ -79,12 +79,24 @@ async function saveNow(saved: SavedRound, options: DbOptions): Promise<void> {
   await pruneRoundImages(saved.id, photoIds(roundData), options);
 }
 
-/** Back to the images of the record stored under that id (none for a first save). */
+/** Whether a record is stored under that id, with its photo ids; null when that cannot be read. */
+function storedRecord(id: string): { stored: boolean; photoIds: string[] } | null {
+  try {
+    const record = loadSavedRound(id);
+    return { stored: record !== undefined, photoIds: record ? photoIds(record.roundData) : [] };
+  } catch {
+    return null;
+  }
+}
+
+/** Back to the images of the record stored under that id (none for a first save). Never throws. */
 async function rollBackImages(id: string, options: DbOptions): Promise<void> {
-  const previous = loadSavedRound(id);
-  const pruned = await pruneRoundImages(id, previous ? photoIds(previous.roundData) : [], options);
+  const record = storedRecord(id);
+  // Unreadable: delete nothing and let a retry decide once the list reads back.
+  if (!record) return rememberLeftover(id);
+  const pruned = await pruneRoundImages(id, record.photoIds, options);
   // With no record left to save over them, nothing else would ever delete these images.
-  if (!pruned.ok && !previous) rememberLeftover(id);
+  if (!pruned.ok && !record.stored) rememberLeftover(id);
 }
 
 /** Deletes the images of a saved round whose record is already gone; a failure is remembered for a retry. */
@@ -107,9 +119,14 @@ async function retryNow(options: DbOptions): Promise<void> {
   const ids = loadImageLeftovers();
   if (ids.length === 0) return;
   const done = new Set<string>();
-  for (const id of ids) {
-    if (loadSavedRound(id) || (await deleteRoundImages(id, options)).ok) done.add(id);
-  }
+  for (const id of ids) if (await settleLeftover(id, options)) done.add(id);
   // Read again: a delete during the retry may have added an id.
   saveImageLeftovers(loadImageLeftovers().filter((id) => !done.has(id)));
+}
+
+/** Whether a left-over id is done with: its record is stored again, or its images are deleted. */
+async function settleLeftover(id: string, options: DbOptions): Promise<boolean> {
+  const record = storedRecord(id);
+  if (!record) return false;
+  return record.stored || (await deleteRoundImages(id, options)).ok;
 }
