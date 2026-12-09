@@ -117,14 +117,15 @@ src/
   checklistSend.ts         sendChecklist: the CSV file to the OS share sheet without an await (download when sharing is unavailable or fails other than a cancel), checklist_send event with the method only
   checklistEditor.ts       Editor draft model and conversion of a draft into a new checklist (validation, item IDs)
   localId.ts               newLocalId: local ID for photos and imported checklists (random + time, base 36)
-  idb.ts                   IndexedDB helpers independent of any database: DbResult, openDb (name, version, upgrade, injectable factory), readwrite write and single-request read; never throw
+  idb.ts                   IndexedDB helpers independent of any database: DbResult, openDb (name, version, upgrade, injectable factory), readwrite write and single-request read; withDb: opens with a timeout (3 s by default; a connection opening later is closed), runs one operation and closes the connection whatever the outcome; never throw themselves (withDb passes on a throw / reject from the work it is given)
   checklistStorage.ts      localStorage I/O: checklist library, active checklist ID, saved rounds
   roundDirty.ts            Unsaved-change detection via round snapshots
   sampleRound.ts           Pure builder of the sample round (built-in checklist, fixed ratings / evaluation, sample participant and ward) and the bundled sample photo definitions
   samplePhotos.ts          Fetches the bundled sample photos (public/sample/) as data URLs with a timeout; a photo that fails is left out
   roundUsage.ts            localStorage mark that a real round was saved or exported on this device, and whether the start screen features the sample
-  roundDraft.ts            RoundDraft (the round in progress kept on this device) and its stored form: toStoredDraft splits the photo images off, attachImages puts them back (a photo without an image is left out), parseStoredDraft shape check (null when malformed)
-  roundDraftDb.ts          IndexedDB (icn-round-draft) store of the draft: one record and the photo images; opened and closed per operation with an open timeout (3 s); writeDraft adds only new images and deletes removed ones in one transaction; never throws, returns DbResult
+  roundDraft.ts            RoundDraft (the round in progress kept on this device) and its stored form: toStoredDraft splits the photo images off, attachImages puts them back (both through roundImages), parseStoredDraft shape check (null when malformed)
+  roundImages.ts          stripImages / attachRoundImages: splits a round's photo images off its data (every dataUrl '') and puts them back (a photo without an image is left out, an empty dataUrl counts as no image, other images ignored); pure
+  roundDraftDb.ts          IndexedDB (icn-round-draft) store of the draft: one record and the photo images; opened and closed per operation through idb's withDb; writeDraft adds only new images and deletes removed ones in one transaction; never throws, returns DbResult
   roundData.ts             Pure round updates (start, rating, photos, evaluation, participant name), Photo and SavedRound building, the save-error reason (quota / other), the save-error message and the round's save-failure guidance (export the report before closing)
   photoImage.ts            Photo file size limit, scaled size, and canvas shrinking with the EXIF orientation applied (compressImage)
   photoAge.ts              photoAgeBucket: rounds a picked file's age (lastModified vs now) into the analytics bucket under_1m / 1m_10m / over_10m

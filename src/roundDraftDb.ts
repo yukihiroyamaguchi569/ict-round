@@ -1,4 +1,4 @@
-import { fail, ok, openDb, read, write, type DbResult } from './idb';
+import { fail, ok, read, withDb, write, type DbOptions, type DbResult, type DbSpec } from './idb';
 import { attachImages, parseStoredDraft, toStoredDraft, type RoundDraft, type StoredDraft } from './roundDraft';
 
 /**
@@ -12,57 +12,20 @@ const DB_VERSION = 1;
 const DRAFT = 'draft';
 const IMAGES = 'images';
 const DRAFT_KEY = 'current';
-const DEFAULT_OPEN_TIMEOUT_MS = 3000;
 
-export interface DraftDbOptions {
-  /** Defaults to the global indexedDB. */
-  factory?: IDBFactory;
-  /** How long opening may take before it counts as a failure. */
-  openTimeoutMs?: number;
-}
+/** Options of every operation here: the indexedDB to use and the open timeout. */
+export type DraftDbOptions = DbOptions;
 
 function createStores(db: IDBDatabase): void {
   db.createObjectStore(DRAFT);
   db.createObjectStore(IMAGES, { keyPath: 'id' });
 }
 
-/** Opens the database, failing after the timeout; a connection that opens after that is closed. */
-function openWithTimeout(options: DraftDbOptions): Promise<DbResult<IDBDatabase>> {
-  const opening = openDb(DRAFT_DB_NAME, DB_VERSION, createStores, options.factory);
-  return new Promise((resolve) => {
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      resolve(fail(new Error('opening IndexedDB timed out')));
-    }, options.openTimeoutMs ?? DEFAULT_OPEN_TIMEOUT_MS);
-    void opening.then((result) => {
-      if (!timedOut) {
-        clearTimeout(timer);
-        resolve(result);
-      } else if (result.ok) {
-        result.value.close();
-      }
-    });
-  });
-}
-
-/** Runs `work` on a freshly opened connection and closes it afterwards, whatever the outcome. */
-async function withDb<T>(
-  options: DraftDbOptions,
-  work: (db: IDBDatabase) => Promise<DbResult<T>>,
-): Promise<DbResult<T>> {
-  const opened = await openWithTimeout(options);
-  if (!opened.ok) return opened;
-  try {
-    return await work(opened.value);
-  } finally {
-    opened.value.close();
-  }
-}
+const DRAFT_DB: DbSpec = { name: DRAFT_DB_NAME, version: DB_VERSION, upgrade: createStores };
 
 /** The draft record alone, without the images; null when there is none or it is malformed. */
 export function readDraftRecord(options: DraftDbOptions = {}): Promise<DbResult<StoredDraft | null>> {
-  return withDb(options, async (db) => {
+  return withDb(DRAFT_DB, options, async (db) => {
     const record = await read(db, DRAFT, (store) => store.get(DRAFT_KEY));
     return record.ok ? ok(parseStoredDraft(record.value)) : record;
   });
@@ -70,7 +33,7 @@ export function readDraftRecord(options: DraftDbOptions = {}): Promise<DbResult<
 
 /** The draft with its images put back on the photos; null when there is none or it is malformed. */
 export function readDraft(options: DraftDbOptions = {}): Promise<DbResult<RoundDraft | null>> {
-  return withDb(options, async (db) => {
+  return withDb(DRAFT_DB, options, async (db) => {
     const [record, images] = await Promise.all([
       read(db, DRAFT, (store) => store.get(DRAFT_KEY)),
       read<unknown[]>(db, IMAGES, (store) => store.getAll()),
@@ -100,7 +63,7 @@ export function writeDraft(draft: RoundDraft, options: DraftDbOptions = {}): Pro
   // What the read would reject must not replace a draft that can be read.
   if (!parseStoredDraft(record)) return Promise.resolve(fail(new Error('malformed draft')));
   const wanted = new Set<IDBValidKey>(images.map((image) => image.id));
-  return withDb(options, (db) =>
+  return withDb(DRAFT_DB, options, (db) =>
     write(db, [DRAFT, IMAGES], (tx) => {
       const imageStore = tx.objectStore(IMAGES);
       const keysRequest = imageStore.getAllKeys();
@@ -121,7 +84,7 @@ export function writeDraft(draft: RoundDraft, options: DraftDbOptions = {}): Pro
 
 /** Empties both stores. */
 export function clearDraft(options: DraftDbOptions = {}): Promise<DbResult<void>> {
-  return withDb(options, (db) =>
+  return withDb(DRAFT_DB, options, (db) =>
     write(db, [DRAFT, IMAGES], (tx) => {
       tx.objectStore(DRAFT).clear();
       tx.objectStore(IMAGES).clear();

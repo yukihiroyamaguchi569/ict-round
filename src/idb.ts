@@ -1,6 +1,7 @@
 /**
  * Promise helpers over IndexedDB that know nothing about a particular database's name or contents.
- * No function here throws: failures come back as { ok: false }.
+ * No function here throws: failures come back as { ok: false }. The one exception is withDb, which
+ * passes on a throw or reject from the work it is given (after closing the connection).
  */
 
 export type DbResult<T> = { ok: true; value: T } | { ok: false; error: unknown };
@@ -98,4 +99,59 @@ export function openDb(
     request.onsuccess = () => resolve(ok(request.result));
     request.onerror = () => resolve(fail(request.error));
   });
+}
+
+/** How long opening may take by default before it counts as a failure. */
+export const DEFAULT_OPEN_TIMEOUT_MS = 3000;
+
+/** Which database to open, and how to create it on first use. */
+export interface DbSpec {
+  name: string;
+  version: number;
+  upgrade: (db: IDBDatabase) => void;
+}
+
+export interface DbOptions {
+  /** Defaults to the global indexedDB. */
+  factory?: IDBFactory;
+  /** How long opening may take before it counts as a failure. */
+  openTimeoutMs?: number;
+}
+
+/** Opens the database, failing after the timeout; a connection that opens after that is closed. */
+function openWithTimeout(spec: DbSpec, options: DbOptions): Promise<DbResult<IDBDatabase>> {
+  const opening = openDb(spec.name, spec.version, spec.upgrade, options.factory);
+  return new Promise((resolve) => {
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      resolve(fail(new Error('opening IndexedDB timed out')));
+    }, options.openTimeoutMs ?? DEFAULT_OPEN_TIMEOUT_MS);
+    void opening.then((result) => {
+      if (!timedOut) {
+        clearTimeout(timer);
+        resolve(result);
+      } else if (result.ok) {
+        result.value.close();
+      }
+    });
+  });
+}
+
+/**
+ * Runs `work` on a freshly opened connection and closes it afterwards, whatever the outcome.
+ * A throw or reject from `work` is passed on once the connection is closed.
+ */
+export async function withDb<T>(
+  spec: DbSpec,
+  options: DbOptions,
+  work: (db: IDBDatabase) => Promise<DbResult<T>>,
+): Promise<DbResult<T>> {
+  const opened = await openWithTimeout(spec, options);
+  if (!opened.ok) return opened;
+  try {
+    return await work(opened.value);
+  } finally {
+    opened.value.close();
+  }
 }
