@@ -31,10 +31,10 @@ function roundEdits(setRoundData: Dispatch<SetStateAction<RoundData>>) {
   };
 }
 
-/** Hands the round to persist; on failure records round_save_error, alerts and returns false. */
-function persistRound(saved: SavedRound, persist: (saved: SavedRound) => void): boolean {
+/** Builds the round and hands it to persist; on failure of either records round_save_error, alerts and returns false. */
+function persistRound(build: () => SavedRound, persist: (saved: SavedRound) => void): boolean {
   try {
-    persist(saved);
+    persist(build());
   } catch (err) {
     const reason = saveErrorReason(err);
     trackEvent('round_save_error', { reason });
@@ -83,7 +83,8 @@ export function useRound() {
     /** Saves through persist, reusing the saved round's id; on failure records round_save_error, alerts and returns false. */
     save: (checklistId: string, persist: (saved: SavedRound) => void): boolean => {
       const id = savedRoundId ?? crypto.randomUUID();
-      if (!persistRound(buildSavedRound(id, roundData, checklistId, new Date().toISOString()), persist)) return false;
+      const build = () => buildSavedRound(id, roundData, checklistId, new Date().toISOString());
+      if (!persistRound(build, persist)) return false;
       setSavedRoundId(id);
       savedSnapshotRef.current = snapshotRound(roundData);
       if (!isSample) markRoundsUsed();
