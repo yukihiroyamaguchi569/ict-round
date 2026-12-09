@@ -200,6 +200,20 @@ describe('writing', () => {
     expect(written()).toEqual(['v1', 'v2']);
   });
 
+  it('does not write after unmount a change made during a write still running', async () => {
+    const slow = deferred<DbResult<void>>();
+    vi.mocked(writeDraft).mockReturnValueOnce(slow.promise);
+    const { rerender, unmount } = renderDraft();
+    await advance(0);
+    rerender({ current: draft(1) });
+    await advance(500);
+    rerender({ current: draft(2) });
+    unmount();
+    slow.resolve(ok(undefined));
+    await advance(2000);
+    expect(written()).toEqual(['v1']);
+  });
+
   it('stops the timer on unmount', async () => {
     const { rerender, unmount } = renderDraft();
     await advance(0);

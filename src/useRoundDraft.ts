@@ -71,7 +71,8 @@ function createWriter(run: Run, intervalMs: number, db: DraftDbOptions | undefin
 
   return {
     flush,
-    cancel,
+    // Stopped (unmounted) until started again: a write still running ends without booking the next.
+    stop: () => { ready = false; cancel(); },
     start: () => { ready = true; schedule(); },
     own: () => { owns = true; },
     setCurrent(draft: RoundDraft | null) {
@@ -108,7 +109,7 @@ function createKeeper({ intervalMs = WRITE_INTERVAL_MS, db }: RoundDraftOptions)
         writer.start();
       });
     },
-    stop: () => { generation += 1; writer.cancel(); },
+    stop: () => { generation += 1; writer.stop(); },
     abandon: () => { generation += 1; writer.start(); },
     async restore(): Promise<RoundDraft | null> {
       const r = await run(() => readDraft(db));
