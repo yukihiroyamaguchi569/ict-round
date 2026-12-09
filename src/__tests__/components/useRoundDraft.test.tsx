@@ -1,11 +1,9 @@
-import { StrictMode } from 'react';
-import { act, renderHook } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { trackEvent } from '../../analytics';
+import { act } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
 import { fail, ok, type DbResult } from '../../idb';
 import type { RoundDraft, StoredDraft } from '../../roundDraft';
 import { clearDraft, readDraft, readDraftRecord, writeDraft } from '../../roundDraftDb';
-import { useRoundDraft } from '../../useRoundDraft';
+import { advance, deferred, draft, draftEvents, registerDraftHookTestHooks, renderDraft, STORED, written } from './roundDraftHookHelpers';
 
 vi.mock('../../analytics', () => ({ trackEvent: vi.fn() }));
 vi.mock('../../roundDraftDb', () => ({
@@ -15,65 +13,7 @@ vi.mock('../../roundDraftDb', () => ({
   clearDraft: vi.fn(),
 }));
 
-/** A new draft (a new roundData object) each call, numbered by its evaluation. */
-function draft(n: number): RoundDraft {
-  return {
-    checklistId: 'ward',
-    savedRoundId: null,
-    roundData: {
-      inspectorName: 'Inspector',
-      wardName: '',
-      startTime: '2026/12/09 09:00',
-      checklistResults: [],
-      generalPhotos: [],
-      overallEvaluation: `v${n}`,
-    },
-  };
-}
-
-const STORED: StoredDraft = { version: 1, ...draft(0) };
-
-function deferred<T>() {
-  let resolve: (value: T) => void = () => {};
-  const promise = new Promise<T>((r) => {
-    resolve = r;
-  });
-  return { promise, resolve };
-}
-
-function written(): string[] {
-  return vi.mocked(writeDraft).mock.calls.map(([d]) => d.roundData.overallEvaluation);
-}
-
-function draftEvents() {
-  return vi.mocked(trackEvent).mock.calls.filter(([name]) => name.startsWith('round_draft'));
-}
-
-function renderDraft(options: { strict?: boolean } = {}) {
-  const initialProps: { current: RoundDraft | null } = { current: null };
-  return renderHook(({ current }) => useRoundDraft(current, { intervalMs: 500 }), {
-    initialProps,
-    wrapper: options.strict ? StrictMode : undefined,
-  });
-}
-
-/** Advances fake time, letting the promises of the mocked database settle in between. */
-async function advance(ms: number) {
-  await act(() => vi.advanceTimersByTimeAsync(ms));
-}
-
-beforeEach(() => {
-  vi.useFakeTimers();
-  vi.mocked(trackEvent).mockClear();
-  vi.mocked(readDraftRecord).mockReset().mockResolvedValue(ok(null));
-  vi.mocked(readDraft).mockReset().mockResolvedValue(ok(null));
-  vi.mocked(writeDraft).mockReset().mockResolvedValue(ok(undefined));
-  vi.mocked(clearDraft).mockReset().mockResolvedValue(ok(undefined));
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-});
+registerDraftHookTestHooks();
 
 describe('launch read', () => {
   it('offers a draft found at launch as pending', async () => {
@@ -224,79 +164,6 @@ describe('writing', () => {
   });
 });
 
-describe('clearing', () => {
-  it('deletes the draft written in this launch when nothing is to be kept, dropping a waiting write', async () => {
-    const { rerender } = renderDraft();
-    await advance(0);
-    rerender({ current: draft(1) });
-    await advance(500);
-    rerender({ current: draft(2) });
-    rerender({ current: null });
-    await advance(1000);
-    expect(written()).toEqual(['v1']);
-    expect(clearDraft).toHaveBeenCalledTimes(1);
-  });
-
-  it('clears only after a write in progress has finished', async () => {
-    const slow = deferred<DbResult<void>>();
-    vi.mocked(writeDraft).mockReturnValueOnce(slow.promise);
-    const { rerender } = renderDraft();
-    await advance(0);
-    rerender({ current: draft(1) });
-    await advance(500);
-    rerender({ current: null });
-    await advance(0);
-    expect(clearDraft).not.toHaveBeenCalled();
-    slow.resolve(ok(undefined));
-    await advance(0);
-    expect(clearDraft).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('retrying a failed delete', () => {
-  async function writtenThenCleared() {
-    const view = renderDraft();
-    await advance(0);
-    view.rerender({ current: draft(1) });
-    await advance(500);
-    view.rerender({ current: null });
-    await advance(0);
-    return view;
-  }
-
-  function pagehide() {
-    window.dispatchEvent(new Event('pagehide'));
-  }
-
-  it('tries the delete again on pagehide after it failed, and not once it succeeded', async () => {
-    vi.mocked(clearDraft).mockResolvedValueOnce(fail(new Error('broken')));
-    await writtenThenCleared();
-    expect(clearDraft).toHaveBeenCalledTimes(1);
-    pagehide();
-    await advance(0);
-    expect(clearDraft).toHaveBeenCalledTimes(2);
-    pagehide();
-    await advance(0);
-    expect(clearDraft).toHaveBeenCalledTimes(2);
-  });
-
-  it('tries the delete again when the page is hidden after it failed', async () => {
-    vi.mocked(clearDraft).mockResolvedValueOnce(fail(new Error('broken')));
-    await writtenThenCleared();
-    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
-    document.dispatchEvent(new Event('visibilitychange'));
-    await advance(0);
-    expect(clearDraft).toHaveBeenCalledTimes(2);
-  });
-
-  it('does not delete again on pagehide after the delete succeeded', async () => {
-    await writtenThenCleared();
-    pagehide();
-    await advance(0);
-    expect(clearDraft).toHaveBeenCalledTimes(1);
-  });
-});
-
 describe('restore and discard', () => {
   it('restore returns the draft with its images, clears pending and records the event without parameters', async () => {
     vi.mocked(readDraftRecord).mockResolvedValue(ok(STORED));
@@ -371,7 +238,8 @@ describe('failures', () => {
 
   it('records round_draft_error once per mount, with the reason only', async () => {
     vi.mocked(readDraftRecord).mockResolvedValue(fail(new DOMException('full', 'QuotaExceededError')));
-    vi.mocked(writeDraft).mockResolvedValue(fail(new Error('broken')));
+    // The first write succeeds so that the draft is this launch's and the delete is tried too.
+    vi.mocked(writeDraft).mockResolvedValue(fail(new Error('broken'))).mockResolvedValueOnce(ok(undefined));
     vi.mocked(clearDraft).mockResolvedValue(fail(new Error('broken')));
     const { rerender } = renderDraft();
     await advance(0);

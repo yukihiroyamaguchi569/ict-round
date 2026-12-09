@@ -62,8 +62,9 @@ function createWriter(run: Run, intervalMs: number, db: DraftDbOptions | undefin
     cancel();
     const draft = latest;
     // Nothing to keep but a draft of this launch still stored (its delete failed): try again.
+    // While a write runs, its end decides instead.
     if (!draft) {
-      if (owns) clear();
+      if (owns && !writing) clear();
       return;
     }
     if (!ready || !dirty) return;
@@ -74,8 +75,16 @@ function createWriter(run: Run, intervalMs: number, db: DraftDbOptions | undefin
     }
     dirty = false;
     writing = true;
-    owns = true;
-    void run(() => writeDraft(draft, db)).then(() => { writing = false; schedule(); });
+    void run(() => writeDraft(draft, db)).then((r) => {
+      writing = false;
+      // Only a draft written here is this launch's; a failed write leaves a draft found at launch alone.
+      if (r.ok) owns = true;
+      if (latest === null) {
+        if (owns) clear(); // emptied while writing
+        return;
+      }
+      schedule();
+    });
   };
 
   return {
@@ -94,7 +103,7 @@ function createWriter(run: Run, intervalMs: number, db: DraftDbOptions | undefin
       }
       cancel();
       dirty = false;
-      if (owns) clear();
+      if (owns && !writing) clear();
     },
   };
 }
