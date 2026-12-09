@@ -1,11 +1,12 @@
+import { loadImageLeftovers, loadSavedRound, saveImageLeftovers, upsertSavedRound } from './checklistStorage';
 import type { DbOptions } from './idb';
 import { attachRoundImages, stripImages } from './roundImages';
-import { readRoundImages } from './savedRoundDb';
+import { addRoundImages, canOpenSavedRoundDb, deleteRoundImages, pruneRoundImages, readRoundImages } from './savedRoundDb';
 import type { RoundData, SavedRound } from './types';
 
 /**
  * Saved rounds as a whole: the record in localStorage and the photo images kept apart in
- * IndexedDB (savedRoundDb). No function here throws.
+ * IndexedDB (savedRoundDb). Only saveSavedRound rejects; nothing here throws.
  */
 
 /**
@@ -27,4 +28,67 @@ export async function loadSavedRoundData(saved: SavedRound, options: DbOptions =
     // A record that does not match its type at run time (localStorage is not checked on reading).
     return null;
   }
+}
+
+function photoIds(roundData: RoundData): string[] {
+  return stripImages(roundData).images.map((image) => image.id);
+}
+
+/** Remembers a round id whose images could not be deleted, for retryImageLeftovers. */
+function rememberLeftover(id: string): void {
+  const ids = loadImageLeftovers();
+  if (!ids.includes(id)) saveImageLeftovers([...ids, id]);
+}
+
+/**
+ * Adds or replaces the saved round: its images in IndexedDB first, then the record without them in
+ * localStorage, then the images no longer in it deleted. Where IndexedDB cannot be opened, the
+ * record keeps its images, as before. Rejects with the original error (so a quota can be told apart);
+ * a record that fails to be written leaves the images added for it deleted again.
+ */
+export async function saveSavedRound(saved: SavedRound, options: DbOptions = {}): Promise<void> {
+  if (!(await canOpenSavedRoundDb(options))) {
+    upsertSavedRound(saved);
+    return;
+  }
+  const { roundData, images } = stripImages(saved.roundData);
+  const added = await addRoundImages(saved.id, images, options);
+  if (!added.ok) throw added.error;
+  try {
+    upsertSavedRound({ ...saved, roundData });
+  } catch (error) {
+    await rollBackImages(saved.id, options);
+    throw error;
+  }
+  // A failure leaves unused images only; the next save of this round deletes them.
+  await pruneRoundImages(saved.id, photoIds(roundData), options);
+}
+
+/** Back to the images of the record stored under that id (none for a first save). */
+async function rollBackImages(id: string, options: DbOptions): Promise<void> {
+  const previous = loadSavedRound(id);
+  const pruned = await pruneRoundImages(id, previous ? photoIds(previous.roundData) : [], options);
+  // With no record left to save over them, nothing else would ever delete these images.
+  if (!pruned.ok && !previous) rememberLeftover(id);
+}
+
+/** Deletes the images of a saved round whose record is already gone; a failure is remembered for a retry. */
+export async function deleteSavedRoundImages(id: string, options: DbOptions = {}): Promise<void> {
+  const deleted = await deleteRoundImages(id, options);
+  if (!deleted.ok) rememberLeftover(id);
+}
+
+/**
+ * Deletes the images remembered as left over, without opening IndexedDB when there are none. An id
+ * whose record is stored again (saved again under the same id) is dropped without deleting.
+ */
+export async function retryImageLeftovers(options: DbOptions = {}): Promise<void> {
+  const ids = loadImageLeftovers();
+  if (ids.length === 0) return;
+  const done = new Set<string>();
+  for (const id of ids) {
+    if (loadSavedRound(id) || (await deleteRoundImages(id, options)).ok) done.add(id);
+  }
+  // Read again: a delete during the retry may have added an id.
+  saveImageLeftovers(loadImageLeftovers().filter((id) => !done.has(id)));
 }
