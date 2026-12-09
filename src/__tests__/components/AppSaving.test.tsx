@@ -136,6 +136,21 @@ describe('App saving a round', () => {
     expect(saveErrorEvents()).toEqual([['round_save_error', { reason: 'other' }]]);
   });
 
+  it('an error while the saved round is built is handled like a failed save', async () => {
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    const { user } = renderApp();
+    await startRound(user);
+    // The save time is taken while the saved round is built.
+    vi.spyOn(Date.prototype, 'toISOString').mockImplementation(() => {
+      throw new RangeError('Invalid time value');
+    });
+    await user.click(saveButton());
+
+    expect(alertSpy).toHaveBeenCalledWith(roundSaveErrorMessage('other'));
+    expect(saveErrorEvents()).toEqual([['round_save_error', { reason: 'other' }]]);
+    expect(storedRounds()).toEqual([]);
+  });
+
   it('saving again succeeds once storage frees up, without another round_save_error', async () => {
     vi.spyOn(window, 'alert').mockImplementation(() => {});
     failSavingRounds(new DOMException('full', 'QuotaExceededError'));

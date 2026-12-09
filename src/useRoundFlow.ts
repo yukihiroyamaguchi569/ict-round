@@ -5,7 +5,7 @@ import { useSavedRounds } from './useSavedRounds';
 import { useRound } from './useRound';
 import { useSampleStart } from './useSampleStart';
 
-export type Screen = 'start' | 'saved-rounds' | 'round';
+type Screen = 'start' | 'saved-rounds' | 'round';
 
 /**
  * Which screen is shown and the ways between them: starting a round or the sample, opening a
