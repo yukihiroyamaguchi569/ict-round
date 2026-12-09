@@ -1,5 +1,5 @@
 // Fails when a production build (VITE_FACILITY_ROUND unset) contains the preview-only round screens.
-// The round code stores data in IndexedDB, which the public docs say production does not use.
+// The all-department round's database (icn-round-facility) and its screens must not ship to production.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
