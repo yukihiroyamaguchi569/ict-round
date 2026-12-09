@@ -1,3 +1,4 @@
+import { attachRoundImages, stripImages, type RoundImage } from './roundImages';
 import type { ChecklistItemResult, Photo, Rating, RoundData } from './types';
 
 /**
@@ -21,56 +22,21 @@ export interface StoredDraft {
 }
 
 /** One photo's image, keyed by the photo id. */
-export interface DraftImage {
-  id: string;
-  dataUrl: string;
-}
+export type DraftImage = RoundImage;
 
 /** Splits the images off the photos. The draft passed in is left as it is. */
 export function toStoredDraft(draft: RoundDraft): { record: StoredDraft; images: DraftImage[] } {
-  const images: DraftImage[] = [];
-  const strip = (photos: Photo[]): Photo[] =>
-    photos.map((photo) => {
-      images.push({ id: photo.id, dataUrl: photo.dataUrl });
-      return { ...photo, dataUrl: '' };
-    });
-  const { roundData } = draft;
-  const record: StoredDraft = {
-    version: 1,
-    checklistId: draft.checklistId,
-    savedRoundId: draft.savedRoundId,
-    roundData: {
-      ...roundData,
-      checklistResults: roundData.checklistResults.map((result) => ({ ...result, photos: strip(result.photos) })),
-      generalPhotos: strip(roundData.generalPhotos),
-    },
-  };
+  const { roundData, images } = stripImages(draft.roundData);
+  const record: StoredDraft = { version: 1, checklistId: draft.checklistId, savedRoundId: draft.savedRoundId, roundData };
   return { record, images };
 }
 
 /** Puts the images back on the photos. A photo without an image is left out; other images are ignored. */
 export function attachImages(record: StoredDraft, images: unknown[]): RoundDraft {
-  const dataUrls = new Map<string, string>();
-  for (const image of images) {
-    // An empty dataUrl is no image: the photo would show and export as a broken image.
-    if (isRecord(image) && typeof image.id === 'string' && typeof image.dataUrl === 'string' && image.dataUrl !== '') {
-      dataUrls.set(image.id, image.dataUrl);
-    }
-  }
-  const attach = (photos: Photo[]): Photo[] =>
-    photos.flatMap((photo) => {
-      const dataUrl = dataUrls.get(photo.id);
-      return dataUrl === undefined ? [] : [{ ...photo, dataUrl }];
-    });
-  const { roundData } = record;
   return {
     checklistId: record.checklistId,
     savedRoundId: record.savedRoundId,
-    roundData: {
-      ...roundData,
-      checklistResults: roundData.checklistResults.map((result) => ({ ...result, photos: attach(result.photos) })),
-      generalPhotos: attach(roundData.generalPhotos),
-    },
+    roundData: attachRoundImages(record.roundData, images),
   };
 }
 
