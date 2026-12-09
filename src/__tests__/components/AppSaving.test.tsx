@@ -1,5 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
+import { trackEvent } from '../../analytics';
+import { roundSaveErrorMessage } from '../../roundData';
 import {
   ACTIVE_ID_KEY,
   ROUNDS_KEY,
@@ -26,6 +28,11 @@ vi.mock('../../components/ReportPreview', () => import('./appStubs').then((m) =>
 vi.mock('../../analytics', () => ({ trackEvent: vi.fn() }));
 
 registerAppTestHooks();
+beforeEach(() => vi.mocked(trackEvent).mockClear());
+
+function saveErrorEvents() {
+  return vi.mocked(trackEvent).mock.calls.filter(([name]) => name === 'round_save_error');
+}
 
 describe('App saving a round', () => {
   it('stores the round with a generated id, a title, the save time and the checklist id', async () => {
@@ -83,11 +90,20 @@ describe('App saving a round', () => {
     expect(rounds[0].roundData.checklistResults[0].rating).toBe('A');
   });
 
+  it('sends no round_save_error when saving succeeds', async () => {
+    const { user } = renderApp();
+    await startRound(user);
+    await user.click(saveButton());
+
+    expect(storedRounds()).toHaveLength(1);
+    expect(saveErrorEvents()).toEqual([]);
+  });
+
   it.each([
-    ['QuotaExceededError', /保存容量の上限に達したため保存できませんでした/],
-    ['NS_ERROR_DOM_QUOTA_REACHED', /保存容量の上限に達したため保存できませんでした/],
-    ['SecurityError', /^保存に失敗しました。しばらくしてからもう一度お試しください。$/],
-  ])('a %s while saving shows the matching message and saves nothing', async (name, message) => {
+    ['QuotaExceededError', 'quota'],
+    ['NS_ERROR_DOM_QUOTA_REACHED', 'quota'],
+    ['SecurityError', 'other'],
+  ] as const)('a %s while saving shows the %s guidance, records it and keeps the round on screen', async (name, reason) => {
     const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     failSavingRounds(new DOMException('failed', name));
     const { user } = renderApp();
@@ -96,22 +112,63 @@ describe('App saving a round', () => {
     await user.click(saveButton());
 
     expect(alertSpy).toHaveBeenCalledTimes(1);
-    expect(alertSpy.mock.calls[0][0]).toMatch(message);
+    expect(alertSpy).toHaveBeenCalledWith(roundSaveErrorMessage(reason));
+    // Only the reason is sent: no round content, photo count or error text.
+    expect(saveErrorEvents()).toEqual([['round_save_error', { reason }]]);
     expect(screen.queryByText('保存済み')).not.toBeInTheDocument();
     expect(storedRounds()).toEqual([]);
+    // The input stays on the round screen.
+    expect(isStartScreen()).toBe(false);
+    expect(progress()).toHaveTextContent('1/2');
     // Still unsaved, so leaving asks first.
     await user.click(homeButton());
     expect(leaveDialogHeading()).toBeInTheDocument();
   });
 
-  it('a non-DOMException error while saving shows the generic message', async () => {
+  it('a non-DOMException error while saving shows the other guidance and records other', async () => {
     const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
     failSavingRounds(new Error('boom'));
     const { user } = renderApp();
     await startRound(user);
     await user.click(saveButton());
 
-    expect(alertSpy).toHaveBeenCalledWith('保存に失敗しました。しばらくしてからもう一度お試しください。');
+    expect(alertSpy).toHaveBeenCalledWith(roundSaveErrorMessage('other'));
+    expect(saveErrorEvents()).toEqual([['round_save_error', { reason: 'other' }]]);
+  });
+
+  it('saving again succeeds once storage frees up, without another round_save_error', async () => {
+    vi.spyOn(window, 'alert').mockImplementation(() => {});
+    failSavingRounds(new DOMException('full', 'QuotaExceededError'));
+    const { user } = renderApp();
+    await startRound(user);
+    await rateFirstItem(user);
+    await user.click(saveButton());
+    expect(storedRounds()).toEqual([]);
+
+    vi.mocked(Storage.prototype.setItem).mockRestore();
+    await user.click(saveButton());
+
+    expect(storedRounds()).toHaveLength(1);
+    expect(storedRounds()[0].roundData.checklistResults[0].rating).toBe('A');
+    expect(screen.getByText('保存済み')).toBeInTheDocument();
+    expect(saveErrorEvents()).toHaveLength(1);
+  });
+
+  it('a failed save from the leave dialog shows the same guidance, records it and stays on the round', async () => {
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    failSavingRounds(new DOMException('full', 'QuotaExceededError'));
+    const { user } = renderApp();
+    await startRound(user);
+    await rateFirstItem(user);
+    await user.click(homeButton());
+    await user.click(screen.getByRole('button', { name: '保存して戻る' }));
+
+    expect(alertSpy).toHaveBeenCalledTimes(1);
+    expect(alertSpy).toHaveBeenCalledWith(roundSaveErrorMessage('quota'));
+    expect(saveErrorEvents()).toEqual([['round_save_error', { reason: 'quota' }]]);
+    expect(leaveDialogHeading()).toBeInTheDocument();
+    expect(isStartScreen()).toBe(false);
+    expect(storedRounds()).toEqual([]);
   });
 });
 
