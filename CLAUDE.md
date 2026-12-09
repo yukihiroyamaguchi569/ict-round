@@ -100,7 +100,7 @@ Strong success criteria let the LLM loop independently. Weak criteria ("make it 
 - The overall evaluation is a free-text summary with optional speech input.
 - Report export is currently `.docx`, not PDF.
 - Theme selection uses `localStorage`.
-- Round data itself is held in React state and is not persisted across reloads.
+- Round data itself is held in React state. A real round changed since it was opened or saved is also kept as one draft in IndexedDB (`icn-round-draft`) and offered on the next launch; the saved rounds stay in `localStorage`.
 - Speech input depends on `SpeechRecognition` / `webkitSpeechRecognition`.
 
 ## File Structure
