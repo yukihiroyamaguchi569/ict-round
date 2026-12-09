@@ -128,6 +128,54 @@ describe('pruneRoundImages and deleteRoundImages', () => {
   });
 });
 
+/** Puts a record the module would never write: a photo id that is a number, as broken or future data might hold. */
+function putRaw(factory: IDBFactory, record: unknown): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const open = factory.open(SAVED_ROUND_DB_NAME);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const db = open.result;
+      const tx = db.transaction('images', 'readwrite');
+      tx.objectStore('images').put(record);
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onabort = () => reject(tx.error);
+    };
+  });
+}
+
+describe('records whose photo id is not a string', () => {
+  const numeric = { roundId: 'a', id: 1, dataUrl: 'data:numeric' };
+
+  async function withNumeric(): Promise<{ factory: IDBFactory }> {
+    const options = fresh();
+    unwrap(await addRoundImages('a', [image('p1')], options));
+    await putRaw(options.factory, numeric);
+    return options;
+  }
+
+  it('deleteRoundImages deletes them too', async () => {
+    const options = await withNumeric();
+    unwrap(await deleteRoundImages('a', options));
+    expect(await rawAll(options.factory)).toEqual([]);
+  });
+
+  it('pruneRoundImages deletes them, even when the string of their id is kept', async () => {
+    const options = await withNumeric();
+    unwrap(await pruneRoundImages('a', ['1', 'p1'], options));
+    expect(await rawAll(options.factory)).toEqual([{ roundId: 'a', ...image('p1') }]);
+  });
+
+  it('addRoundImages does not take them for the image of the string id', async () => {
+    const options = await withNumeric();
+    unwrap(await addRoundImages('a', [image('1')], options));
+    expect(await rawAll(options.factory)).toContainEqual({ roundId: 'a', ...image('1') });
+    expect(await rawAll(options.factory)).toContainEqual(numeric);
+  });
+});
+
 describe('connections', () => {
   it('closes the connection after every operation', async () => {
     const options = fresh();

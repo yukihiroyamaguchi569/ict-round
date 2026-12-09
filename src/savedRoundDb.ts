@@ -26,14 +26,20 @@ function createStores(db: IDBDatabase): void {
 
 const SAVED_ROUND_DB: DbSpec = { name: SAVED_ROUND_DB_NAME, version: DB_VERSION, upgrade: createStores };
 
+/** The photo id of a stored key; null when it is not a string, which this module never writes. */
+function photoIdOf(key: IDBValidKey): string | null {
+  const id = Array.isArray(key) ? key[1] : undefined;
+  return typeof id === 'string' ? id : null;
+}
+
 /**
- * Runs `edit` in one readwrite transaction with the photo ids of the round's stored images.
+ * Runs `edit` in one readwrite transaction with the keys of the round's stored images, as stored.
  * Any failure aborts the transaction, so nothing of that edit is written.
  */
 function editRound(
   roundId: string,
   options: DbOptions,
-  edit: (store: IDBObjectStore, storedIds: Set<string>) => void,
+  edit: (store: IDBObjectStore, keys: IDBValidKey[]) => void,
 ): Promise<DbResult<void>> {
   return withDb(SAVED_ROUND_DB, options, (db) =>
     write(db, [IMAGES], (tx) => {
@@ -41,8 +47,7 @@ function editRound(
       const keysRequest = store.index(BY_ROUND).getAllKeys(roundId);
       keysRequest.onsuccess = () => {
         try {
-          const storedIds = new Set(keysRequest.result.map((key) => String((key as IDBValidKey[])[1])));
-          edit(store, storedIds);
+          edit(store, keysRequest.result);
         } catch {
           // Out of write()'s try: abort so nothing of this edit is written.
           tx.abort();
@@ -57,7 +62,8 @@ function editRound(
  * since a photo's image does not change; an image with an empty dataUrl is not written.
  */
 export function addRoundImages(roundId: string, images: RoundImage[], options: DbOptions = {}): Promise<DbResult<void>> {
-  return editRound(roundId, options, (store, storedIds) => {
+  return editRound(roundId, options, (store, keys) => {
+    const storedIds = new Set(keys.map(photoIdOf));
     for (const { id, dataUrl } of images) {
       if (dataUrl === '' || storedIds.has(id)) continue;
       const record: StoredImage = { roundId, id, dataUrl };
@@ -70,8 +76,12 @@ export function addRoundImages(roundId: string, images: RoundImage[], options: D
 /** Deletes the round's images whose photo id is not in `keepIds`; other rounds' images are untouched. */
 export function pruneRoundImages(roundId: string, keepIds: string[], options: DbOptions = {}): Promise<DbResult<void>> {
   const keep = new Set(keepIds);
-  return editRound(roundId, options, (store, storedIds) => {
-    for (const id of storedIds) if (!keep.has(id)) store.delete([roundId, id]);
+  return editRound(roundId, options, (store, keys) => {
+    for (const key of keys) {
+      const id = photoIdOf(key);
+      // Deleted by its own key, so a record with a photo id that is not a string goes too.
+      if (id === null || !keep.has(id)) store.delete(key);
+    }
   });
 }
 
