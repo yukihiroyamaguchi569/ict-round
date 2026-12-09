@@ -1,6 +1,7 @@
 /**
  * Promise helpers over IndexedDB that know nothing about a particular database's name or contents.
- * No function here throws: failures come back as { ok: false }.
+ * No function here throws: failures come back as { ok: false }. The one exception is withDb, which
+ * passes on a throw or reject from the work it is given (after closing the connection).
  */
 
 export type DbResult<T> = { ok: true; value: T } | { ok: false; error: unknown };
