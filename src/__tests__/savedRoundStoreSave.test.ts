@@ -222,6 +222,26 @@ describe('deleteSavedRoundImages', () => {
     expect(await storedIds('other', options)).toEqual(['x1']);
   });
 
+  it('remembers the id at once, before the delete runs, and forgets it once the images are deleted', async () => {
+    const options = fresh();
+    saveImageLeftovers(['other']);
+    await saveSavedRound(round(['p1']), options);
+    const deleting = deleteSavedRoundImages('r1', options);
+    expect(loadImageLeftovers()).toEqual(['other', 'r1']);
+    await deleting;
+    expect(loadImageLeftovers()).toEqual(['other']);
+    expect(await storedIds('r1', options)).toEqual([]);
+  });
+
+  it('keeps the id remembered when the delete fails, leaving other ids alone', async () => {
+    saveImageLeftovers(['other']);
+    vi.mocked(deleteRoundImages).mockResolvedValueOnce(fail(new Error('busy')));
+    const deleting = deleteSavedRoundImages('r1', fresh());
+    expect(loadImageLeftovers()).toEqual(['other', 'r1']);
+    await deleting;
+    expect(loadImageLeftovers()).toEqual(['other', 'r1']);
+  });
+
   it('remembers the id once, without rejecting, when the delete fails', async () => {
     vi.mocked(deleteRoundImages).mockResolvedValue(fail(new Error('busy')));
     await expect(deleteSavedRoundImages('r1', fresh())).resolves.toBeUndefined();
