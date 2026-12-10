@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import type { SavedChecklist, SavedRound } from './types';
+import type { SavedChecklist } from './types';
 import type { RoundDraft } from './roundDraft';
 import { useChecklistLibrary } from './useChecklistLibrary';
 import { useSavedRounds } from './useSavedRounds';
 import { useRound } from './useRound';
 import { useSampleStart } from './useSampleStart';
 import { useRoundDraft } from './useRoundDraft';
+import { useSavedRoundOpen } from './useSavedRoundOpen';
 
 type Screen = 'start' | 'saved-rounds' | 'round';
 
@@ -41,26 +42,23 @@ export function useRoundFlow() {
       : null,
   );
 
+  const opening = useSavedRoundOpen(checklists.library, (savedRound) => {
+    draft.abandon();
+    checklists.select(savedRound.checklistId);
+    round.resume(savedRound);
+    setScreen('round');
+  });
+
   const startRound = (name: string, wardName: string) => {
     sample.abandon();
+    opening.abandon();
     draft.abandon();
     round.start(checklists.activeChecklist, name, wardName);
     setScreen('round');
   };
 
-  const loadRound = (savedRound: SavedRound) => {
-    const checklistExists = checklists.library.find((c) => c.id === savedRound.checklistId);
-    if (!checklistExists) {
-      alert('保存時に使用したチェックリストが見つかりません。');
-      return;
-    }
-    draft.abandon();
-    checklists.select(savedRound.checklistId);
-    round.resume(savedRound);
-    setScreen('round');
-  };
-
   const resumeDraft = async () => {
+    opening.abandon();
     const restored = await readDraftToResume(draft, checklists.library);
     if (!restored) return;
     sample.abandon();
@@ -70,6 +68,7 @@ export function useRoundFlow() {
   };
 
   const deleteSavedRound = (id: string) => {
+    opening.abandon();
     saved.remove(id);
     round.forgetSavedRound(id);
   };
@@ -80,12 +79,12 @@ export function useRoundFlow() {
     saved,
     round,
     startRound,
-    startSample: () => { draft.abandon(); return sample.start(); },
-    loadRound,
+    startSample: () => { opening.abandon(); draft.abandon(); return sample.start(); },
+    loadRound: opening.open,
     deleteSavedRound,
     // Leaving the start screen drops a sample still loading
     viewSaved: () => { sample.abandon(); setScreen('saved-rounds'); },
-    goHome: () => setScreen('start'),
+    goHome: () => { opening.abandon(); setScreen('start'); },
     pendingDraft: draft.pending,
     draftChecked: draft.checked,
     resumeDraft,
