@@ -40,10 +40,14 @@
     .card-hover:hover { transform: translateY(-3px); box-shadow: 0 12px 32px rgba(0,0,0,0.12); }
     .badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
   </style>
-  <!-- Structured data for search engines and AI answers. It holds only what this page shows to readers:
-       featureList = the feature cards below (the keyboard voice input card is a device feature, so it is left out).
-       No operatingSystem / audience: the page does not state them (they are in the user guide only).
-       No aggregateRating / review: there are no published user ratings. -->
+  <!-- Structured data for search engines and AI answers.
+       WebApplication: only what this page shows to readers (applicationCategory is a classification, not page text).
+         featureList = the feature cards below (the keyboard voice input card is a device feature, so it is left out).
+         No operatingSystem: the page names iPhone / iPad, Android and PC, but gives no list of supported OSes
+           (that list is in the user guide only). No audience: the page does not state one.
+         No aggregateRating / review: there are no published user ratings.
+       Organization: the provider named on this page. Its alternateName / url / logo identify the company
+         and are not shown on this page. -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
