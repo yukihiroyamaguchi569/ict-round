@@ -85,8 +85,7 @@ describe('buildFacilityDocxBlob', () => {
     expect(xml).toContain('w:orient="landscape"');
     expect(ps).toContain('感染対策ラウンド　手指衛生');
     expect(ps).toContain('2026/11/18 9:05');
-    expect(ps).toContain('看護師：山田、佐藤');
-    expect(ps).toContain('医師：鈴木');
+    expect(ps).toContain('看護師：山田、佐藤　　医師：鈴木');
     expect(ps).toContain('○ できている　× できていない　／ 確認なし　　　 対象外');
   });
 
@@ -198,9 +197,9 @@ describe('buildFacilityDocxBlob', () => {
     expect(ps.slice(heading + 1, heading + 4)).toEqual(['（なし）', '総評', '良好\n改善あり']);
   });
 
-  it('日時と職種ごとの行は同じ間隔で並べる', async () => {
+  it('日時と参加者の行は同じ間隔で並べる', async () => {
     const xml = await documentXml(await buildFacilityDocxBlob(round(), {}));
-    const lines = ['2026/11/18 9:05', '看護師：山田、佐藤', '医師：鈴木'].map((line) =>
+    const lines = ['2026/11/18 9:05', '看護師：山田、佐藤　　医師：鈴木'].map((line) =>
       [...xml.matchAll(/<w:p(?:\s[^>]*)?>(.*?)<\/w:p>/g)].find(([, p]) => texts(p).join('') === line)?.[1]
     );
     const spacing = lines.map((p) => p?.match(/<w:spacing [^>]*\/>/)?.[0]);
@@ -315,6 +314,35 @@ describe('formatReportDateTime', () => {
 describe('memberLines', () => {
   it('職種は最初に出た順で、名前を「、」でつなぐ', () => {
     expect(memberLines(round())).toEqual(['看護師：山田、佐藤', '医師：鈴木']);
+  });
+});
+
+describe('帳票の参加者の段落', () => {
+  const LEGEND = '○ できている　× できていない　／ 確認なし　　　 対象外';
+
+  async function headerParagraphs(members: FacilityRound['members']): Promise<string[]> {
+    const ps = paragraphs(await documentXml(await buildFacilityDocxBlob(round({ members }), {})));
+    const date = ps.indexOf('2026/11/18 9:05');
+    return ps.slice(date, ps.indexOf(LEGEND, date) + 1);
+  }
+
+  it('職種ごとに改行せず 1 つの段落にまとめ、職種どうしを全角の空白 2 つで区切る', async () => {
+    const ps = await headerParagraphs([
+      { name: '検査一', role: '臨床検査技師' },
+      { name: '医師一', role: '医師' },
+      { name: '検査二', role: '臨床検査技師' },
+      { name: '看護一', role: '看護師' },
+    ]);
+    expect(ps).toEqual(['2026/11/18 9:05', '臨床検査技師：検査一、検査二　　医師：医師一　　看護師：看護一', LEGEND]);
+  });
+
+  it('職種が 1 つだけなら区切りを付けない', async () => {
+    const ps = await headerParagraphs([{ name: '山田', role: '看護師' }, { name: '佐藤', role: '看護師' }]);
+    expect(ps).toEqual(['2026/11/18 9:05', '看護師：山田、佐藤', LEGEND]);
+  });
+
+  it('参加者がいなければ、日時の次が凡例で、空の段落を挟まない', async () => {
+    expect(await headerParagraphs([])).toEqual(['2026/11/18 9:05', LEGEND]);
   });
 });
 
