@@ -97,11 +97,10 @@ Strong success criteria let the LLM loop independently. Weak criteria ("make it 
 - Checklist results are initialized from `CHECKLIST_CATEGORIES` at round start.
 - Each checklist item stores a rating plus zero or more linked photos.
 - The app also supports general photos that are not linked to a checklist item.
-- The overall evaluation is a free-text summary with optional speech input.
+- The overall evaluation is a free-text summary.
 - Report export is currently `.docx`, not PDF.
 - Theme selection uses `localStorage`.
 - Round data itself is held in React state. A real round changed since it was opened or saved is also kept as one draft in IndexedDB (`icn-round-draft`) and offered on the next launch; saved rounds keep their records in `localStorage` and their photo images in IndexedDB (`icn-round-saved`; in the record itself where IndexedDB cannot be opened, and for rounds saved up to 1.21.0).
-- Speech input depends on `SpeechRecognition` / `webkitSpeechRecognition`.
 
 ## File Structure
 One line per file describing its role. When a PR adds, removes, or renames a file listed here, update this section in the same PR.
