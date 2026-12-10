@@ -46,8 +46,9 @@
          No operatingSystem: the page names iPhone / iPad, Android and PC, but gives no list of supported OSes
            (that list is in the user guide only). No audience: the page does not state one.
          No aggregateRating / review: there are no published user ratings.
-       Organization: the provider named on this page. Its alternateName / url / logo identify the company
-         and are not shown on this page. -->
+       Organization: the provider named on this page. Only what says which company it is (@id, name, url;
+         the url is not linked from this page). No alternateName / logo: they are not shown on this page
+         and belong on the company's own site. -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -79,9 +80,7 @@
         "@type": "Organization",
         "@id": "https://conect.llc/#organization",
         "name": "コネクト合同会社",
-        "alternateName": ["CONECT LLC", "コネクト"],
-        "url": "https://conect.llc/",
-        "logo": "https://conect.llc/assets/logo/conect-logo.png"
+        "url": "https://conect.llc/"
       }
     ]
   }
