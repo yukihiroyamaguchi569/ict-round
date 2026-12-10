@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { SavedChecklist, SavedRound } from '../types';
 import {
   loadLibrary,
@@ -11,6 +11,9 @@ import {
   upsertSavedRound,
   deleteSavedRound,
   seedDefaultIfFirstRun,
+  loadSavedRound,
+  loadImageLeftovers,
+  saveImageLeftovers,
 } from '../checklistStorage';
 
 const LIBRARY_KEY = 'icn-round:checklist-library';
@@ -149,6 +152,74 @@ describe('保存済みラウンド', () => {
   it('壊れた JSON が保存されていても空配列を返す', () => {
     localStorage.setItem(ROUNDS_KEY, 'not json');
     expect(loadSavedRounds()).toEqual([]);
+  });
+});
+
+describe('保存済みラウンドを 1 件読む', () => {
+  it('loadSavedRound はその ID の記録を返し、無ければ undefined', () => {
+    upsertSavedRound(makeRound('r1'));
+    upsertSavedRound(makeRound('r2', '佐藤'));
+    expect(loadSavedRound('r2')?.roundData.inspectorName).toBe('佐藤');
+    expect(loadSavedRound('r3')).toBeUndefined();
+  });
+
+  it('キーが無ければ、読めた空の一覧として undefined', () => {
+    expect(loadSavedRound('r1')).toBeUndefined();
+  });
+
+  it('オブジェクトでない要素は飛ばす', () => {
+    localStorage.setItem(ROUNDS_KEY, JSON.stringify([null, 'r1', 1, makeRound('r1')]));
+    expect(loadSavedRound('r1')?.id).toBe('r1');
+  });
+
+  it.each([
+    ['壊れた JSON', 'not json'],
+    ['配列でない JSON', '{"id":"r1"}'],
+  ])('%s なら、記録が無いと取り違えないよう投げる', (_label, raw) => {
+    localStorage.setItem(ROUNDS_KEY, raw);
+    expect(() => loadSavedRound('r1')).toThrow();
+  });
+
+  it('getItem が投げたら投げる', () => {
+    const getItem = vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    expect(() => loadSavedRound('r1')).toThrow();
+    getItem.mockRestore();
+  });
+});
+
+describe('画像の消し残し', () => {
+  const KEY = 'icn-round:saved-image-leftovers';
+
+  it('書いた一覧を読み戻し、空にするとキーを消す', () => {
+    saveImageLeftovers(['a', 'b']);
+    expect(loadImageLeftovers()).toEqual(['a', 'b']);
+    saveImageLeftovers([]);
+    expect(localStorage.getItem(KEY)).toBeNull();
+    expect(loadImageLeftovers()).toEqual([]);
+  });
+
+  it.each([
+    ['壊れた JSON', 'not json'],
+    ['配列でない値', '{"a":1}'],
+  ])('%s は空の一覧として読む', (_label, raw) => {
+    localStorage.setItem(KEY, raw);
+    expect(loadImageLeftovers()).toEqual([]);
+  });
+
+  it('文字列でない要素は捨てる', () => {
+    localStorage.setItem(KEY, JSON.stringify(['a', 1, null, { id: 'b' }, 'c']));
+    expect(loadImageLeftovers()).toEqual(['a', 'c']);
+  });
+
+  it('localStorage が投げても、外へ投げない', () => {
+    const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    expect(() => saveImageLeftovers(['a'])).not.toThrow();
+    expect(setItem).toHaveBeenCalledTimes(1);
+    setItem.mockRestore();
   });
 });
 
