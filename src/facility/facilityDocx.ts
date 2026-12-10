@@ -50,6 +50,12 @@ export function memberLines(round: FacilityRound): string[] {
   return [...byRole].map(([role, names]) => `${role}：${names.join('、')}`);
 }
 
+/** All roles in one line, separated by two full-width spaces; none when the round has no members. */
+function membersLine(round: FacilityRound): string[] {
+  const lines = memberLines(round);
+  return lines.length === 0 ? [] : [lines.join('　　')];
+}
+
 /**
  * Departments split into tables of at most `max` columns, breaking between groups;
  * a group larger than `max` is itself split.
@@ -184,7 +190,7 @@ function buildHeader(round: FacilityRound, clr: DocxColors): Paragraph[] {
       spacing: { after: 120 },
       children: [new TextRun({ text: `感染対策ラウンド${WIDE_SPACE}${round.themeName}`, bold: true, size: 32, color: clr.text })],
     }),
-    ...[formatReportDateTime(round.startedAt), ...memberLines(round)].map((line) => new Paragraph({
+    ...[formatReportDateTime(round.startedAt), ...membersLine(round)].map((line) => new Paragraph({
       spacing: { before: 0, after: 60, ...TEXT_LINE },
       children: [new TextRun({ text: line, size: 20, color: clr.text })],
     })),
