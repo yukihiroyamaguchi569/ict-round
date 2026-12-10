@@ -18,7 +18,7 @@ export interface MergeConflict {
 export interface MergeReport {
   /** Departments only the other device visited, added to the end of this round. */
   addedDepartments: string[];
-  /** Cells marked differently on the two devices (× was taken), or ○ here with the other device's photo. */
+  /** Cells marked ○ on one device and × on the other (× was taken), or ○ here with the other device's photo. */
   conflicts: MergeConflict[];
   /** Texts of the other device's items missing here whose marks or photos were left out; no duplicates. */
   unknownItems: string[];
@@ -162,17 +162,19 @@ class CellMerger {
   }
 
   /**
-   * Takes the mark when the cell has none; when the two differ, × wins and the cell is reported.
+   * Takes the mark when the cell has none or only "確認なし" (skip), and keeps ○ / × over an incoming skip,
+   * neither reported. When ○ and × differ, × wins and the cell is reported.
    * A cell is reported at most once: after a conflict it holds ×, and a later × no longer differs.
    */
   private putMark(departmentName: string, item: ThemeItem, mark: Mark): void {
     const marks = this.marksByDepartment.get(departmentName) ?? new Map<string, Mark>();
     this.marksByDepartment.set(departmentName, marks);
     const current = marks.get(item.id);
-    if (current === undefined || current === mark) {
+    if (current === undefined || current === mark || current === 'skip') {
       marks.set(item.id, mark);
       return;
     }
+    if (mark === 'skip') return;
     marks.set(item.id, 'ng');
     this.conflicts.push({ department: departmentName, itemText: item.text });
   }

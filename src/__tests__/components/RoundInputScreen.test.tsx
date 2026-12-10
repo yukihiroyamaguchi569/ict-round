@@ -104,14 +104,14 @@ describe('RoundInputScreen department', () => {
     expect(screen.getAllByRole('group')).toHaveLength(1);
   });
 
-  it('shows the stored marks as pressed, and "確認なし" for an item without one', async () => {
+  it('shows the stored marks as pressed, and no pressed button for an item without one', async () => {
     const user = await renderInput();
     await user.click(screen.getByRole('button', { name: /3東/ }));
     const marked = item('高頻度接触面が清拭されている');
     expect(within(marked).getByRole('button', { name: '○' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(marked).getByRole('button', { name: '×' })).toHaveAttribute('aria-pressed', 'false');
-    expect(marked).not.toHaveTextContent('確認なし');
-    expect(item('汚物処理室に汚れがない')).toHaveTextContent('確認なし');
+    expect(within(marked).getByRole('button', { name: '確認なし' })).toHaveAttribute('aria-pressed', 'false');
+    expect(within(item('汚物処理室に汚れがない')).queryAllByRole('button', { pressed: true })).toHaveLength(0);
   });
 
   it('sets ○, clears it with ○ again, and changes it to ×, saving each time', async () => {
@@ -128,7 +128,7 @@ describe('RoundInputScreen department', () => {
 
     await user.click(ok);
     expect(ok).toHaveAttribute('aria-pressed', 'false');
-    expect(cell).toHaveTextContent('確認なし');
+    expect(within(cell).queryAllByRole('button', { pressed: true })).toHaveLength(0);
     expect(screen.getByText('記入済み 0 / 2')).toBeInTheDocument();
     await waitFor(async () => expect(await storedMarks()).toEqual({ '3東': { a: 'ok' }, 内視鏡室: {} }));
 
@@ -137,6 +137,24 @@ describe('RoundInputScreen department', () => {
     expect(ok).toHaveAttribute('aria-pressed', 'false');
     expect(ng).toHaveAttribute('aria-pressed', 'true');
     await waitFor(async () => expect(await storedMarks()).toEqual({ '3東': { a: 'ok' }, 内視鏡室: { b: 'ng' } }));
+  });
+
+  it('sets 確認なし, counting it as entered without a photo button, and clears it when pressed again', async () => {
+    const user = await renderInput();
+    await user.click(screen.getByRole('button', { name: /内視鏡室/ }));
+    const cell = item('汚物処理室に汚れがない');
+    const skip = within(cell).getByRole('button', { name: '確認なし' });
+
+    await user.click(skip);
+    expect(skip).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('記入済み 1 / 2')).toBeInTheDocument();
+    expect(within(cell).queryByRole('button', { name: '写真を追加' })).not.toBeInTheDocument();
+    await waitFor(async () => expect(await storedMarks()).toEqual({ '3東': { a: 'ok' }, 内視鏡室: { b: 'skip' } }));
+
+    await user.click(skip);
+    expect(skip).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('記入済み 0 / 2')).toBeInTheDocument();
+    await waitFor(async () => expect(await storedMarks()).toEqual({ '3東': { a: 'ok' }, 内視鏡室: {} }));
   });
 
   it('shows a failed save as an alert with the mark kept, and clears it once the next change is saved', async () => {

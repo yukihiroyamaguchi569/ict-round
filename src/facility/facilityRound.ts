@@ -1,7 +1,10 @@
 import type { FacilityDepartment, FacilityMember, FacilitySettings, ThemeItem } from './facilitySettings';
 
-/** A cell's result: ○ or ×. A cell without a mark is "not checked"; "not applicable" is derived, never stored. */
-export type Mark = 'ok' | 'ng';
+/**
+ * A cell's result: ○, ×, or "確認なし" pressed (skip). A cell without a mark is not entered yet;
+ * "not applicable" is derived, never stored.
+ */
+export type Mark = 'ok' | 'ng' | 'skip';
 
 /**
  * A photo of a department: on an × cell when it has `itemId`, otherwise of the department itself

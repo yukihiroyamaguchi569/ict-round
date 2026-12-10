@@ -33,6 +33,7 @@ const MARK_SIZE = 36;
 const CELL_TEXT: Record<Exclude<CellState, 'notApplicable'>, { text: string; color: string }> = {
   ok: { text: '○', color: '006B3C' },
   ng: { text: '×', color: 'B00020' },
+  skip: { text: '／', color: '808080' },
   unchecked: { text: '／', color: '808080' },
 };
 

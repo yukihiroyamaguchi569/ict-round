@@ -226,6 +226,7 @@ describe('setMark', () => {
     const withPhoto = addPhotoRef(setMark(round(), '3階東', 'h1', 'ng'), photo());
     expect(setMark(withPhoto, '3階東', 'h1', 'ng')).toBe(withPhoto);
     expect(setMark(withPhoto, '3階東', 'h1', 'ok')).toBe(withPhoto);
+    expect(setMark(withPhoto, '3階東', 'h1', 'skip')).toBe(withPhoto);
   });
 
   it('写真を消したあとは変えられる', () => {
@@ -252,7 +253,8 @@ describe('写真の参照', () => {
   // Rounds are built inside the test, not at collection time, so mutation testing sees them.
   it.each([
     ['○ のマス', () => setMark(round(), '3階東', 'h1', 'ok')],
-    ['確認なしのマス', () => round()],
+    ['印の無いマス', () => round()],
+    ['確認なしのマス', () => setMark(round(), '3階東', 'h1', 'skip')],
   ])('%s には足さない', (_label, build) => {
     const r = build();
     expect(addPhotoRef(r, photo())).toBe(r);

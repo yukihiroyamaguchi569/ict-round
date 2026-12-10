@@ -35,6 +35,10 @@ describe('cellState', () => {
     expect(cellState(r, OUTPATIENT, H1)).toBe('unchecked');
   });
 
+  it('確認なし（skip）を押したマスは skip', () => {
+    expect(cellState(round({ '3階東': { h1: 'skip' } }), EAST, H1)).toBe('skip');
+  });
+
   it('対象外は notApplicable（対象グループ外・除外部署）', () => {
     expect(cellState(r, EAST, H2)).toBe('notApplicable');
     expect(cellState(r, OUTPATIENT, H3)).toBe('notApplicable');
@@ -68,6 +72,16 @@ describe('departmentCompliance', () => {
   it('未入力だけなら rate は null', () => {
     expect(departmentCompliance(round({}), '3階東')).toEqual({ ok: 0, ng: 0, rate: null });
     expect(departmentCompliance(round({ '3階東': {} }), '3階東')).toEqual({ ok: 0, ng: 0, rate: null });
+  });
+
+  it('確認なし（skip）は数えない', () => {
+    expect(departmentCompliance(round({ '3階東': { h1: 'skip', h3: 'ng' } }), '3階東')).toEqual({ ok: 0, ng: 1, rate: 0 });
+  });
+
+  it('確認なし（skip）だけなら rate は null で「－」', () => {
+    const c = departmentCompliance(round({ '3階東': { h1: 'skip', h3: 'skip' } }), '3階東');
+    expect(c).toEqual({ ok: 0, ng: 0, rate: null });
+    expect(complianceRateText(c)).toBe('－');
   });
 
   it('対象外のマスに残った印は数えない', () => {

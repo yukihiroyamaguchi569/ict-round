@@ -84,7 +84,7 @@ test('開いたラウンドで部署ごとに ○× を付けると、再読み�
   await page.getByRole('button', { name: /^3東/ }).click();
   await expect(page.getByRole('group', { name: soiled }).getByRole('button', { name: '○' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('group', { name: /高頻度接触面/ }).getByRole('button', { name: '×' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('group', { name: /ユーティリティ/ })).toContainText('確認なし');
+  await expect(page.getByRole('group', { name: /ユーティリティ/ }).getByRole('button', { pressed: true })).toHaveCount(0);
 });
 
 test('部署のコメントと総評、参加者を入れると、ホームに戻って再読み込みしても残る', async ({ page }) => {
