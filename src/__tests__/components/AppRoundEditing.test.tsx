@@ -16,6 +16,7 @@ import {
   rateFirstItem,
   failSavingRounds,
   registerAppTestHooks,
+  saveSettled,
 } from './appTestHelpers';
 
 // See appStubs.tsx for why these screens are stubbed.
@@ -179,6 +180,7 @@ describe('App leaving a round', () => {
     await rateFirstItem(user);
     await user.click(homeButton());
     await user.click(screen.getByRole('button', { name: '保存して戻る' }));
+    await saveSettled();
 
     expect(isStartScreen()).toBe(true);
     expect(storedRounds()).toHaveLength(1);
@@ -194,6 +196,7 @@ describe('App leaving a round', () => {
     await rateFirstItem(user);
     await user.click(homeButton());
     await user.click(screen.getByRole('button', { name: '保存して戻る' }));
+    await saveSettled();
 
     expect(alertSpy).toHaveBeenCalledTimes(1);
     expect(leaveDialogHeading()).not.toBeInTheDocument();
@@ -207,6 +210,7 @@ describe('App leaving a round', () => {
     await startRound(user);
     await rateFirstItem(user);
     await user.click(saveButton());
+    await saveSettled();
     await user.click(homeButton());
     expect(leaveDialogHeading()).not.toBeInTheDocument();
     expect(isStartScreen()).toBe(true);

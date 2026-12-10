@@ -100,7 +100,7 @@ Strong success criteria let the LLM loop independently. Weak criteria ("make it 
 - The overall evaluation is a free-text summary with optional speech input.
 - Report export is currently `.docx`, not PDF.
 - Theme selection uses `localStorage`.
-- Round data itself is held in React state. A real round changed since it was opened or saved is also kept as one draft in IndexedDB (`icn-round-draft`) and offered on the next launch; the saved rounds stay in `localStorage`.
+- Round data itself is held in React state. A real round changed since it was opened or saved is also kept as one draft in IndexedDB (`icn-round-draft`) and offered on the next launch; saved rounds keep their records in `localStorage` and their photo images in IndexedDB (`icn-round-saved`; in the record itself where IndexedDB cannot be opened, and for rounds saved up to 1.21.0).
 - Speech input depends on `SpeechRecognition` / `webkitSpeechRecognition`.
 
 ## File Structure
@@ -151,7 +151,8 @@ src/
   useSavedRoundOpen.ts     Hook opening a saved round once its photo images are put back (loadSavedRoundData): alert when its checklist is gone or the images cannot be read; drops an open abandoned meanwhile (another saved round opened or one deleted, home, a round or the sample started, the draft reopened)
   useRoundFlow.ts          Hook for the screen shown and the ways between them: holds the checklist library, saved rounds, the round and the sample start; start a round / the sample, open a saved round (through useSavedRoundOpen, abandoned by the other ways), delete one, go home, go to the saved round list; passes useRoundDraft what to keep (a real round changed since opened or saved, else null), drops its launch read on any of the three ways into a round, whether that read is done (draftChecked), reopens the pending draft (alerts when its checklist is gone or it cannot be read) or discards it
   useRound.ts              Hook for the round in progress: round data and its updates, start / sample start / resume / restore of a draft / save, isDirty (reference check against the data as opened or saved), unsaved-change check, participant name carried to the next start, round_start event, round_save_error event (reason only) with the save-failure guidance; a sample round is never saved
-  useSavedRounds.ts        Hook for saved rounds in localStorage: list, save (upsert), delete
+  useSavedRounds.ts        Hook for saved rounds: list read from localStorage, save (saveSavedRound, then the list read again), delete (the record at once, its images without waiting), the image leftovers retried once at launch
+  useSaving.ts             Hook for a save of the round in progress: saving while it runs, and a save that is refused (false) while one runs
   useChecklistLibrary.ts   Hook for the checklist library and the active checklist, synced with localStorage
   useAppShare.ts           Hook for the "introduce to a colleague" dialog: open / close, copy the link, the OS share sheet, and the app_share events
   useWhatsNew.ts           Hook fetching unseen release notes once at launch and recording them as seen on close
@@ -172,9 +173,9 @@ src/
     ChecklistEditor.tsx    Full-screen editor to create or copy-and-edit a checklist on screen (logic in useChecklistEditor)
     ThemeSelector.tsx      Theme and icon picker (shown on the start screen)
     InstallBanner.tsx      PWA install prompt banner
-    RoundScreens.tsx       Screens of a round in progress: main screen, add-photo, report, leave confirmation; mounted fresh per round
+    RoundScreens.tsx       Screens of a round in progress: main screen, add-photo, report, leave confirmation (the main screen behind it inert while it is open); mounted fresh per round; holds useSaving and passes saving down
     MainScreen.tsx         Main screen shell: header, body of the active tab, bottom tab bar
-    MainHeader.tsx         Main screen header: home button, participant name inline edit, progress badge, help link (user guide in a new tab), save button with feedback (hidden for the sample), theme picker, sample banner
+    MainHeader.tsx         Main screen header: home button, participant name inline edit, progress badge, help link (user guide in a new tab), save button with feedback (保存中… and disabled while saving, hidden for the sample), the home button disabled while saving, theme picker, sample banner
     BottomTabBar.tsx       Bottom tabs (checklist / photos / evaluation) and report button
     ChecklistTab.tsx       Checklist tab: categories with rating controls
     CategoryAccordion.tsx  One collapsible checklist category
@@ -182,7 +183,7 @@ src/
     PhotoTab.tsx           Photo tab: item-linked and general photos
     PhotoForm.tsx          Add-photo screen: capture / gallery buttons, preview, linked item, comment (logic in usePhotoDraft)
     EvaluationTab.tsx      Overall evaluation free-text input
-    LeaveRoundDialog.tsx   Confirm save / discard when leaving a round with unsaved changes
+    LeaveRoundDialog.tsx   Confirm save / discard when leaving a round with unsaved changes (every button disabled while saving)
     WhatsNewDialog.tsx     "What's new" dialog shown on the start screen after an app update
     RoundDraftDialog.tsx   Dialog offering the unfinished round (title, continue / discard; not closed by Escape, buttons disabled while working)
     ReportPreview.tsx      Report screen shell: back button, export button and notices, preview; composes the parts below

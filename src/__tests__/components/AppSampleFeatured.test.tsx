@@ -12,6 +12,7 @@ import {
   failSavingRounds,
   registerAppTestHooks,
   type User,
+  saveSettled,
 } from './appTestHelpers';
 
 // Unlike the other App tests the report screen is real, so exporting runs useReportFile;
@@ -66,6 +67,7 @@ describe('App start screen: featuring the sample', () => {
     const { user } = renderApp();
     await startRound(user);
     await user.click(saveButton());
+    await saveSettled();
     await user.click(homeButton());
     expectFeatured(false);
 
@@ -93,6 +95,7 @@ describe('App start screen: featuring the sample', () => {
     const { user } = renderApp();
     await startRound(user);
     await user.click(saveButton());
+    await saveSettled();
     await user.click(homeButton());
 
     expectFeatured(true);

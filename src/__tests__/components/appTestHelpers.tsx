@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, expect, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../../App';
 import type { RoundData, SavedChecklist, SavedRound } from '../../types';
@@ -110,7 +110,13 @@ export function homeButton() {
 }
 
 export function saveButton() {
-  return screen.getByRole('button', { name: '保存' });
+  // Its name follows the label: 保存, 保存中… or 保存済み.
+  return screen.getByRole('button', { name: /^保存(中…|済み)?$/ });
+}
+
+/** Waits until a save started from the round (save button or leave dialog) has finished. */
+export async function saveSettled() {
+  await waitFor(() => expect(screen.queryByText('保存中…')).not.toBeInTheDocument());
 }
 
 export function leaveDialogHeading() {

@@ -11,16 +11,17 @@ interface Props {
   isSample: boolean;
   onInspectorChange: (name: string) => void;
   onSave: () => Promise<boolean>;
+  saving: boolean;
   onHome: () => void;
 }
 
-export default function MainHeader({ roundData, categories, isSample, onInspectorChange, onSave, onHome }: Props) {
+export default function MainHeader({ roundData, categories, isSample, onInspectorChange, onSave, saving, onHome }: Props) {
   const { icon } = useIcon();
 
   return (
     <div className="sticky top-0 z-10 bg-surface/90 backdrop-blur-lg border-b border-line px-4 py-3">
       <div className="flex items-center gap-3">
-        <button type="button" onClick={onHome} aria-label="トップ画面に戻る" className="flex-shrink-0">
+        <button type="button" onClick={onHome} disabled={saving} aria-label="トップ画面に戻る" className="flex-shrink-0 disabled:opacity-50">
           <img src={`${import.meta.env.BASE_URL}${icon.file}`} alt={icon.alt} className="w-9 h-9 object-contain" />
         </button>
         <div className="flex-1 min-w-0">
@@ -35,7 +36,7 @@ export default function MainHeader({ roundData, categories, isSample, onInspecto
           <ProgressBadge checklistResults={roundData.checklistResults} categories={categories} />
           <HelpLink />
           {/* A sample round is never saved */}
-          {!isSample && <SaveButton onSave={onSave} />}
+          {!isSample && <SaveButton onSave={onSave} saving={saving} />}
           <ThemeSelector />
         </div>
       </div>
@@ -153,8 +154,13 @@ function HelpLink() {
   );
 }
 
+function saveLabel(saving: boolean, savedFeedback: boolean): string {
+  if (saving) return '保存中…';
+  return savedFeedback ? '保存済み' : '保存';
+}
+
 /** Save button that shows "保存済み" for 2 seconds after a successful save. */
-function SaveButton({ onSave }: { onSave: () => Promise<boolean> }) {
+function SaveButton({ onSave, saving }: { onSave: () => Promise<boolean>; saving: boolean }) {
   const [savedFeedback, setSavedFeedback] = useState(false);
   // The header can go away while a save runs; then the result shows nothing.
   const mounted = useRef(false);
@@ -186,7 +192,7 @@ function SaveButton({ onSave }: { onSave: () => Promise<boolean> }) {
           ? { backgroundColor: '#059669', color: '#fff' }
           : { backgroundColor: 'var(--t-primary-light)', color: 'var(--t-primary)' }
       }
-      aria-label="保存"
+      disabled={saving}
     >
       {savedFeedback ? (
         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
@@ -197,7 +203,7 @@ function SaveButton({ onSave }: { onSave: () => Promise<boolean> }) {
           <path strokeLinecap="round" strokeLinejoin="round" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
         </svg>
       )}
-      <span>{savedFeedback ? '保存済み' : '保存'}</span>
+      <span>{saveLabel(saving, savedFeedback)}</span>
     </button>
   );
 }
