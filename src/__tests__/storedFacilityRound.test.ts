@@ -41,6 +41,11 @@ describe('parseStoredRound', () => {
     expect(parseStoredRound(stored())).toEqual(stored());
   });
 
+  it('確認なし（skip）の印を読める', () => {
+    const value = { ...stored(), marks: { '3階東': { h1: 'skip' } } };
+    expect(parseStoredRound(value)).toEqual(value);
+  });
+
   it('JSON を往復した値も読める', () => {
     expect(parseStoredRound(JSON.parse(JSON.stringify(stored())))).toEqual(stored());
   });
@@ -118,7 +123,8 @@ describe('parseStoredRound', () => {
     ['marks が null', { marks: null }],
     ['部署の marks が配列', { marks: { '3階東': [] } }],
     ['部署の marks が文字列', { marks: { '3階東': 'ok' } }],
-    ['印が ok / ng 以外', { marks: { '3階東': { h1: 'na' } } }],
+    ['印が ok / ng / skip 以外', { marks: { '3階東': { h1: 'na' } } }],
+    ['印が大文字の SKIP', { marks: { '3階東': { h1: 'SKIP' } } }],
     ['印が数値', { marks: { '3階東': { h1: 1 } } }],
     ['departmentComments が無い', { departmentComments: undefined }],
     ['部署のコメントが数値', { departmentComments: { '3階東': 1 } }],

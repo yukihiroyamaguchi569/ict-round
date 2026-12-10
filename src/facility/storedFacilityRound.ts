@@ -47,7 +47,7 @@ function parseString(value: unknown): string | null {
 }
 
 function parseMark(value: unknown): Mark | null {
-  return value === 'ok' || value === 'ng' ? value : null;
+  return value === 'ok' || value === 'ng' || value === 'skip' ? value : null;
 }
 
 function parseDepartmentMarks(value: unknown): Record<string, Mark> | null {

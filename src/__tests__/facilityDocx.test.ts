@@ -117,6 +117,21 @@ describe('buildFacilityDocxBlob', () => {
     expect(xml.split(`w:fill="${NOT_APPLICABLE_FILL}"`).length - 1).toBe(2 + 1);
   });
 
+  it('確認なし（skip）のマスは、印の無いマスと同じ色の ／ で出し、遵守率に数えない', async () => {
+    // B i2 and C i1 are skip; C i3 has no mark.
+    const r = round({ marks: { A病棟: { i1: 'ok', i2: 'ok', i3: 'ng' }, B病棟: { i1: 'ng', i2: 'skip' }, C外来: { i1: 'skip' } }, photos: [] });
+    const xml = await documentXml(await buildFacilityDocxBlob(r, {}));
+    const t = texts(xml);
+    expect(count(t, '／')).toBe(3);
+    expect(t).not.toContain('skip');
+    const slashRuns = [...xml.matchAll(/<w:r>(?:(?!<\/w:r>).)*?<\/w:r>/g)].map(([run]) => run).filter((run) => run.includes('>／</w:t>'));
+    expect(slashRuns).toHaveLength(3);
+    for (const run of slashRuns) expect(run).toContain('w:val="808080"');
+    // B: × only → 0%; C: skip only → －.
+    expect(t).toContain('0%');
+    expect(t).toContain('－');
+  });
+
   it('表のどの部署にも対象外の項目は行ごと省き、残る項目の番号はテーマの通し番号のままにする', async () => {
     // Only the 外来 department: i2 (病棟 only) has no department to be checked on.
     const xml = await documentXml(await buildFacilityDocxBlob(round({ departments: [{ name: 'C外来', group: '外来' }], photos: [] }), {}));

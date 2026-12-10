@@ -44,6 +44,18 @@ describe('embedFacilityRoundExport / extractFacilityRoundExport', () => {
     expect(back?.photos).toEqual([{ id: 'p1', dataUrl: IMG }]);
   });
 
+  it('確認なし（skip）の入った記録も、埋め込み → 取り出しで元に戻る', async () => {
+    const withSkip: FacilityRound = {
+      ...round(),
+      items: [...round().items, { id: 'i2', text: '手順の掲示', targetGroups: [], excludedDepartments: [] }],
+      marks: { A病棟: { i1: 'ng', i2: 'skip' } },
+    };
+    const data = buildFacilityRoundExport(withSkip, { p1: IMG }, new Date('2026-11-18T09:00:00.000Z'));
+    const back = await extractFacilityRoundExport(await embedFacilityRoundExport(await buildFacilityDocxBlob(withSkip, {}), data));
+    expect(back).toEqual(data);
+    expect(back?.round.marks).toEqual({ A病棟: { i1: 'ng', i2: 'skip' } });
+  });
+
   it('めぐる君の報告書のデータと同じファイルにあっても混ざらない', async () => {
     const both = await embedRoundExport(await facilityReport(), makeRoundExport({ wardName: '3東' }));
     expect(await extractFacilityRoundExport(both)).toEqual(exportData());
