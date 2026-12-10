@@ -40,9 +40,9 @@
     .card-hover:hover { transform: translateY(-3px); box-shadow: 0 12px 32px rgba(0,0,0,0.12); }
     .badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
   </style>
-  <!-- Structured data for search engines and AI answers. Keep it in line with this page and the user guide:
-       featureList = the feature cards below (the keyboard voice input card is a device feature, so it is left out);
-       operatingSystem / audience = docs/user-guide.md (対応OS, 対象者).
+  <!-- Structured data for search engines and AI answers. It holds only what this page shows to readers:
+       featureList = the feature cards below (the keyboard voice input card is a device feature, so it is left out).
+       No operatingSystem / audience: the page does not state them (they are in the user guide only).
        No aggregateRating / review: there are no published user ratings. -->
   <script type="application/ld+json">
   {
@@ -56,15 +56,10 @@
         "url": "https://ict-round.conect.llc/",
         "image": "https://ict-round.conect.llc/about/meguru.png",
         "applicationCategory": "BusinessApplication",
-        "operatingSystem": "iOS, Android, Windows, macOS",
         "inLanguage": "ja",
         "offers": {
           "@type": "Offer",
           "price": 0
-        },
-        "audience": {
-          "@type": "Audience",
-          "audienceType": "ICTメンバー・感染対策ラウンド実施者"
         },
         "featureList": [
           "A / B / C 評価チェックリスト",
