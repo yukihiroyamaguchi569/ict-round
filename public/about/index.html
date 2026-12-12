@@ -40,6 +40,51 @@
     .card-hover:hover { transform: translateY(-3px); box-shadow: 0 12px 32px rgba(0,0,0,0.12); }
     .badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 12px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
   </style>
+  <!-- Structured data for search engines and AI answers.
+       WebApplication: only what this page shows to readers (applicationCategory is a classification, not page text).
+         featureList = the feature cards below (the keyboard voice input card is a device feature, so it is left out).
+         No operatingSystem: the page names iPhone / iPad, Android and PC, but gives no list of supported OSes
+           (that list is in the user guide only). No audience: the page does not state one.
+         No aggregateRating / review: there are no published user ratings.
+       Organization: the provider named on this page. Only what says which company it is (@id, name, url;
+         the url is not linked from this page). No alternateName / logo: they are not shown on this page
+         and belong on the company's own site. -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "@id": "https://ict-round.conect.llc/about/#app",
+        "name": "めぐる君",
+        "description": "めぐる君はICN感染対策ラウンドを支援するWebアプリ。チェックリストで記録し、写真を添付し、そのままWord報告書に出力。入力したデータは端末の外に送信されません。登録不要・無料で今すぐ使えます。",
+        "url": "https://ict-round.conect.llc/",
+        "image": "https://ict-round.conect.llc/about/meguru.png",
+        "applicationCategory": "BusinessApplication",
+        "inLanguage": "ja",
+        "offers": {
+          "@type": "Offer",
+          "price": 0
+        },
+        "featureList": [
+          "A / B / C 評価チェックリスト",
+          "写真の追加・管理",
+          "Word形式でレポート出力",
+          "ローカル保存と再開",
+          "PWA対応・インストール不要",
+          "複数部署のレポートを統合"
+        ],
+        "provider": { "@id": "https://conect.llc/#organization" }
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://conect.llc/#organization",
+        "name": "コネクト合同会社",
+        "url": "https://conect.llc/"
+      }
+    ]
+  }
+  </script>
 </head>
 <body class="bg-gray-50 text-gray-800">
 
