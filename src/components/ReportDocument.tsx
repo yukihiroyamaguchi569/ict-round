@@ -145,7 +145,7 @@ export default function ReportDocument({ roundData, categories, isSample = false
           <span className="w-6 h-6 rounded-lg bg-primary text-white text-xs font-extrabold flex items-center justify-center" style={{ boxShadow: 'var(--t-btn-glow)' }}>4</span>
           部署担当者の改善策
         </h2>
-        <p className="text-sm text-text px-1 mb-2">{improvementNote()}</p>
+        <p className="text-sm text-text px-1 mb-2">{improvementNote(roundData.improvementDueDate)}</p>
         <div className="h-24 border border-line rounded-t" aria-hidden="true" />
       </div>
 

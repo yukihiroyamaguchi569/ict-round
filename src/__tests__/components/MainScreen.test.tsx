@@ -53,6 +53,7 @@ function setup(overrides: Partial<Props> = {}) {
     onDeleteItemPhoto: vi.fn(),
     onDeleteGeneralPhoto: vi.fn(),
     onEvaluationChange: vi.fn(),
+    onImprovementDueDateChange: vi.fn(),
     onInspectorChange: vi.fn(),
     onReport: vi.fn(),
     onSave: vi.fn(() => Promise.resolve(true)),
@@ -308,6 +309,25 @@ describe('MainScreen tabs', () => {
     rerender({ activeTab: 'evaluation' });
     await user.type(screen.getByRole('textbox'), 'x');
     expect(props.onEvaluationChange).toHaveBeenCalledWith('x');
+  });
+
+  it('shows the improvement due date on the evaluation tab, empty when not entered', () => {
+    const { rerender } = setup({ activeTab: 'evaluation' });
+    expect(screen.getByLabelText('改善策の提出期限')).toHaveValue('');
+
+    rerender({ roundData: round({ improvementDueDate: '2026-12-26' }) });
+    expect(screen.getByLabelText('改善策の提出期限')).toHaveValue('2026-12-26');
+  });
+
+  it('passes an entered and a cleared improvement due date up', () => {
+    const { props } = setup({ activeTab: 'evaluation', roundData: round({ improvementDueDate: '2026-12-26' }) });
+    const input = screen.getByLabelText('改善策の提出期限');
+
+    fireEvent.change(input, { target: { value: '2027-01-05' } });
+    expect(props.onImprovementDueDateChange).toHaveBeenLastCalledWith('2027-01-05');
+    fireEvent.change(input, { target: { value: '' } });
+    expect(props.onImprovementDueDateChange).toHaveBeenLastCalledWith('');
+    expect(props.onEvaluationChange).not.toHaveBeenCalled();
   });
 
   it('passes photo deletions up', async () => {

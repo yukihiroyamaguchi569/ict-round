@@ -377,6 +377,18 @@ describe('buildImprovementSection', () => {
     for (const p of paragraphs) expect(p).toContain('<w:keepNext/>');
   });
 
+  it('提出期限を渡すと注記に月日が入る', async () => {
+    const xml = await toXml(buildImprovementSection(CLR, '2026-12-26'));
+
+    expect(bodyLayout(xml)[2]).toBe('[after=80] | （改善策を記載し、12月26日までに ICT へ提出）(22)#0000A4');
+  });
+
+  it.each([undefined, '', '2026-02-30'])('提出期限が %j のときは月日を空欄にする', async (dueDate) => {
+    const xml = await toXml(buildImprovementSection(CLR, dueDate));
+
+    expect(allTexts(xml)).toContain('（改善策を記載し、　　月　　日までに ICT へ提出）');
+  });
+
   it('1〜3 の節の区切り線と見出しには keepNext を付けない', async () => {
     const xml = await toXml(buildEvaluationSection('良好', CLR));
 

@@ -5,6 +5,7 @@ import {
 } from 'docx';
 import type { RoundData, Photo, ChecklistCategory, Rating } from './types';
 import { findItemById } from './checklistData';
+import { formatDueDate } from './localDate';
 
 export const RATING_HEX: Record<string, string> = {
   A: '059669',
@@ -278,9 +279,10 @@ export function buildEvaluationSection(overallEvaluation: string, clr: DocxColor
   return [sectionDivider(clr), sectionHeading('3', '総評', clr), ...body];
 }
 
-/** Note under section 4: when to hand the improvement plan to the ICT. The month and day are left blank. */
-export function improvementNote(): string {
-  return '（改善策を記載し、　　月　　日までに ICT へ提出）';
+/** Note under section 4: when to hand the improvement plan to the ICT. Without a valid due date the month and day are left blank. */
+export function improvementNote(dueDate?: string): string {
+  const due = formatDueDate(dueDate) ?? '　　月　　日';
+  return `（改善策を記載し、${due}までに ICT へ提出）`;
 }
 
 /** Height of the box the department writes in: at least 3.5 cm (1984 twips); it grows as text is written in Word. */
@@ -290,11 +292,11 @@ const IMPROVEMENT_BOX_MIN_H = 1984;
  * 4. 部署担当者の改善策: the note and one empty box the department fills in.
  * The divider, heading and note keep with the box, and the box never splits, so the section stays on one page.
  */
-export function buildImprovementSection(clr: DocxColors): (Paragraph | Table)[] {
+export function buildImprovementSection(clr: DocxColors, dueDate?: string): (Paragraph | Table)[] {
   return [
     sectionDivider(clr, true),
     sectionHeading('4', '部署担当者の改善策', clr, true),
-    new Paragraph({ keepNext: true, spacing: { after: 80 }, children: [new TextRun({ text: improvementNote(), size: 22, color: clr.text })] }),
+    new Paragraph({ keepNext: true, spacing: { after: 80 }, children: [new TextRun({ text: improvementNote(dueDate), size: 22, color: clr.text })] }),
     new Table({
       width: { size: PORTRAIT_CONTENT_W, type: WidthType.DXA },
       columnWidths: [PORTRAIT_CONTENT_W],
@@ -317,7 +319,7 @@ export async function buildDocxBlob(roundData: RoundData, categories: ChecklistC
     ...buildChecklistSection(roundData, categories, clr),
     ...buildPhotoSection(roundData, categories, clr),
     ...buildEvaluationSection(roundData.overallEvaluation, clr),
-    ...buildImprovementSection(clr),
+    ...buildImprovementSection(clr, roundData.improvementDueDate),
   ];
   const doc = new Document({ sections: [{ children }] });
   return Packer.toBlob(doc);

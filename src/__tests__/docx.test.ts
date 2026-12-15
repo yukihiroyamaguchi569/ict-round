@@ -101,6 +101,15 @@ describe('buildDocxBlob（部署担当者の改善策）', () => {
   });
 });
 
+describe('buildDocxBlob（改善策の提出期限）', () => {
+  it('ラウンドの提出期限を注記に入れる', async () => {
+    const round = { ...makeRoundData(''), improvementDueDate: '2027-01-05' };
+    const paragraphs = paragraphTexts(await readDocumentXml(await buildDocxBlob(round, [HYGIENE])));
+
+    expect(paragraphs).toContain('（改善策を記載し、1月5日までに ICT へ提出）');
+  });
+});
+
 describe('buildDocxBlob（サンプルの表題）', () => {
   it('サンプルの報告書は表題に【サンプル】を付ける', async () => {
     const xml = await readDocumentXml(await buildDocxBlob(makeRoundData(''), [HYGIENE], true));
