@@ -260,6 +260,16 @@ describe('buildPhotoSection', () => {
     expect(comment).toBe('[center] | 床に汚れがある(20)');
   });
 
+  it('写真の表の行は、ページの境目で途中から分けない（w:cantSplit）', async () => {
+    const round = makeRound({ generalPhotos: [photo('g1', 'a'), photo('g2', 'b'), photo('g3', 'c'), photo('g4', 'd')] });
+
+    const xml = await toXml(buildPhotoSection(round, CATEGORIES, CLR));
+    const rows = tables(xml).flatMap((table) => [...table.matchAll(/<w:tr>(.*?)<\/w:tr>/g)].map(([, row]) => row));
+
+    expect(rows).toHaveLength(2);
+    for (const row of rows) expect(row.startsWith('<w:trPr><w:cantSplit/></w:trPr>')).toBe(true);
+  });
+
   it('写真がちょうど3枚なら表は1つだけにする', async () => {
     const round = makeRound({ generalPhotos: [photo('g1', 'a'), photo('g2', 'b'), photo('g3', 'c')] });
 

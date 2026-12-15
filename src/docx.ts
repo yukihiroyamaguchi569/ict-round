@@ -132,6 +132,8 @@ export function buildPhotoTables(entries: PhotoEntry[], clr: DocxColors, tableWi
       layout: TableLayoutType.FIXED,
       rows: [
         new TableRow({
+          // Keep a row of photos on one page: its label, photo and comment never split across a page break.
+          cantSplit: true,
           children: colWidths.map((width, idx) => photoCell(entries[i + idx], width, clr)),
         }),
       ],
