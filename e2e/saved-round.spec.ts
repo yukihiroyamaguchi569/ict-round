@@ -6,7 +6,7 @@ test('保存したラウンドはトップに戻ってリロードした後も�
 
   await firstItemRating(page, 'A').click();
   await bottomTab(page, '総評').click();
-  await page.getByRole('textbox').fill('・保存テスト用の総評です。');
+  await page.locator('textarea').fill('・保存テスト用の総評です。');
 
   // The "保存済み" feedback disappears after 2 seconds, so the save is checked by the count after reload instead.
   await saveButton(page).click();
@@ -27,7 +27,7 @@ test('保存したラウンドはトップに戻ってリロードした後も�
   // Rating and evaluation are restored.
   await expect(overallProgress(page)).toHaveText(/^1\/\d+$/);
   await bottomTab(page, '総評').click();
-  await expect(page.getByRole('textbox')).toHaveValue('・保存テスト用の総評です。');
+  await expect(page.locator('textarea')).toHaveValue('・保存テスト用の総評です。');
 });
 
 /** The save button; its name follows its label (保存, 保存中…, 保存済み). */

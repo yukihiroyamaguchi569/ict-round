@@ -59,7 +59,7 @@ async function enterRound(page: Page) {
   await submit.click();
   await expect(page.getByText(PHOTO_COMMENT)).toBeVisible();
   await bottomTab(page, '総評').click();
-  await page.getByRole('textbox').fill(EVALUATION);
+  await page.locator('textarea').fill(EVALUATION);
 }
 
 test('入力中のラウンドは再読み込みのあと「続きを開く」で評価・総評・写真ごと戻る', async ({ page }) => {
@@ -74,7 +74,7 @@ test('入力中のラウンドは再読み込みのあと「続きを開く」�
 
   await expect(overallProgress(page)).toHaveText(/^1\/\d+$/);
   await bottomTab(page, '総評').click();
-  await expect(page.getByRole('textbox')).toHaveValue(EVALUATION);
+  await expect(page.locator('textarea')).toHaveValue(EVALUATION);
   await bottomTab(page, '写真').click();
   await expect(page.getByText(PHOTO_COMMENT)).toBeVisible();
   await expect(page.locator('img[src^="data:image/"]').first()).toBeVisible();
