@@ -360,6 +360,15 @@ describe('buildImprovementSection', () => {
     expect(trPr).toMatch(/<w:trHeight w:val="1984" w:hRule="atLeast"\/>/);
   });
 
+  it('枠の四辺に実線の罫線を出す（罫線が無いと書き込む欄に見えない）', async () => {
+    const [table] = tables(await toXml(buildImprovementSection(CLR)));
+    const borders = table.match(/<w:tblBorders>(.*?)<\/w:tblBorders>/)?.[1] ?? '';
+
+    for (const side of ['top', 'left', 'bottom', 'right']) {
+      expect(borders).toMatch(new RegExp(`<w:${side} [^>]*w:val="single"`));
+    }
+  });
+
   it('区切り線・見出し・注記は次の段落と同じページに置き、節が枠から離れない', async () => {
     const body = (await toXml(buildImprovementSection(CLR))).replace(/<w:tbl>.*?<\/w:tbl>/g, '');
     const paragraphs = [...body.matchAll(/<w:p(?:\s[^>]*)?>(.*?)<\/w:p>/g)].map(([, p]) => p);
