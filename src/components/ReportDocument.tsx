@@ -71,14 +71,14 @@ function ReportPhotos({ roundData, categories, totalPhotos }: Props & { totalPho
             <div key={photo.id} className="rounded overflow-hidden bg-base border border-line">
               <p className="px-1.5 py-1 text-[9px] font-bold text-primary truncate bg-base-deep">{item?.category}：{item?.description.slice(0, 20)}{item && item.description.length > 20 ? '…' : ''}</p>
               <img src={photo.dataUrl} alt="" className="w-full aspect-square object-contain bg-base" />
-              {photo.comment && <p className="px-1.5 py-1 text-[9px] text-text-muted line-clamp-2">{photo.comment}</p>}
+              {photo.comment && <p className="px-1.5 py-1 text-[9px] text-text-muted break-words">{photo.comment}</p>}
             </div>
           ));
         })}
         {roundData.generalPhotos.map((photo) => (
           <div key={photo.id} className="rounded overflow-hidden bg-base border border-line">
             <img src={photo.dataUrl} alt="" className="w-full aspect-square object-contain bg-base" />
-            {photo.comment && <p className="px-1.5 py-1 text-[9px] text-text-muted line-clamp-2">{photo.comment}</p>}
+            {photo.comment && <p className="px-1.5 py-1 text-[9px] text-text-muted break-words">{photo.comment}</p>}
           </div>
         ))}
       </div>
