@@ -97,6 +97,20 @@ describe('parseStoredDraft', () => {
     expect(parseStoredDraft(record)).toEqual(record);
   });
 
+  it('keeps the improvement due date', () => {
+    const record = stored();
+    record.roundData.improvementDueDate = '2026-12-26';
+    expect(parseStoredDraft(record)?.roundData.improvementDueDate).toBe('2026-12-26');
+  });
+
+  it.each([1, null, {}])('drops an improvement due date of %j alone and keeps the draft', (value) => {
+    const record: StoredDraft = structuredClone(stored());
+    Object.assign(record.roundData, { improvementDueDate: value });
+    const parsed = parseStoredDraft(record);
+    expect(parsed).toEqual(stored());
+    expect(parsed && 'improvementDueDate' in parsed.roundData).toBe(false);
+  });
+
   it('accepts every rating', () => {
     for (const rating of ['A', 'B', 'C', null] as const) {
       const record = stored();

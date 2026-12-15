@@ -42,6 +42,8 @@ export interface RoundData {
   generalPhotos: Photo[];
   overallEvaluation: string;
   checklistName?: string;
+  /** Due date of the department's improvement plan as YYYY-MM-DD; absent when not entered */
+  improvementDueDate?: string;
 }
 
 /**
