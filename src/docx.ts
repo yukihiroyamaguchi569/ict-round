@@ -112,7 +112,7 @@ function photoCell(entry: PhotoEntry | undefined, width: number, clr: DocxColors
     }));
   } catch { /* skip */ }
   if (entry.photo.comment) {
-    cellChildren.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: entry.photo.comment, size: 16 })] }));
+    cellChildren.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: entry.photo.comment, size: 20 })] }));
   }
   return new TableCell({
     width: { size: width, type: WidthType.DXA },

@@ -236,18 +236,28 @@ describe('buildPhotoSection', () => {
     ]);
     const [first, second] = tables(xml).map(tableLayout);
     expect(first).toEqual([[
-      '3009 none / [center after=40] | *手指衛生: 手指消毒剤が配置されている(16)#0000A1 / [center after=40] | IMAGE / [center] | 消毒剤の写真(16)',
+      '3009 none / [center after=40] | *手指衛生: 手指消毒剤が配置されている(16)#0000A1 / [center after=40] | IMAGE / [center] | 消毒剤の写真(20)',
       // コメントの無い写真はコメントの段落を出さない
       '3009 none / [center after=40] | *(16)#0000A1 / [center after=40] | IMAGE',
-      '3008 none / [center after=40] | *(16)#0000A1 / [center after=40] | IMAGE / [center] | 全体2(16)',
+      '3008 none / [center after=40] | *(16)#0000A1 / [center after=40] | IMAGE / [center] | 全体2(20)',
     ]]);
     // 端数の行は空のセルで3列に揃える
     expect(second).toEqual([[
-      '3009 none / [center after=40] | *(16)#0000A1 / [center after=40] | IMAGE / [center] | 全体3(16)',
+      '3009 none / [center after=40] | *(16)#0000A1 / [center after=40] | IMAGE / [center] | 全体3(20)',
       '3009 none / []',
       '3008 none / []',
     ]]);
     expect(xml).toContain('<w:tblLayout w:type="fixed"/>');
+  });
+
+  it('写真のコメントは 10 ポイント（w:sz 20）、写真の上の項目名は 8 ポイント（w:sz 16）の太字で出す', async () => {
+    const round = makeRound({ checklistResults: [{ itemId: 'h1', rating: 'C', photos: [photo('p1', '床に汚れがある')] }] });
+
+    const xml = await toXml(buildPhotoSection(round, CATEGORIES, CLR));
+    const [label, , comment] = tableLayout(tables(xml)[0])[0][0].split(' / ').slice(1);
+
+    expect(label).toBe('[center after=40] | *手指衛生: 手指消毒剤が配置されている(16)#0000A1');
+    expect(comment).toBe('[center] | 床に汚れがある(20)');
   });
 
   it('写真がちょうど3枚なら表は1つだけにする', async () => {
@@ -292,7 +302,7 @@ describe('buildPhotoSection', () => {
     const xml = await toXml(buildPhotoSection(round, CATEGORIES, CLR));
 
     expect(xml).not.toContain('<w:drawing>');
-    expect(tableLayout(tables(xml)[0])[0][0]).toBe('3009 none / [center after=40] | *(16)#0000A1 / [center] | 壊れた写真(16)');
+    expect(tableLayout(tables(xml)[0])[0][0]).toBe('3009 none / [center after=40] | *(16)#0000A1 / [center] | 壊れた写真(20)');
   });
 });
 
