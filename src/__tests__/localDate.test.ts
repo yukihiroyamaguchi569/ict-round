@@ -62,4 +62,16 @@ describe('formatDueDate', () => {
   ])('%s は null', (_label, value) => {
     expect(formatDueDate(value)).toBeNull();
   });
+
+  it('端末の地域で飛ばされた日（Pacific/Apia の 2011-12-30）も暦の上の日付として扱う', () => {
+    vi.stubEnv('TZ', 'Pacific/Apia');
+    // Guard: the zone really skips this day here, so the test would catch a local-time check.
+    expect(new Date(2011, 11, 30).getDate()).toBe(31);
+    expect(formatDueDate('2011-12-30')).toBe('12月30日');
+  });
+
+  it('0〜99 年も 1900 年代に読み替えず、その年の暦で判定する', () => {
+    expect(formatDueDate('0004-02-29')).toBe('2月29日');
+    expect(formatDueDate('0100-02-29')).toBeNull();
+  });
 });

@@ -12,10 +12,11 @@ export function formatDueDate(value?: string): string | null {
   const match = DATE_ONLY.exec(value ?? '');
   if (!match) return null;
   const [year, month, day] = match.slice(1).map(Number);
-  // setFullYear, since new Date(year, ...) reads years 0-99 as 1900-1999.
-  const date = new Date(2000, 0, 1);
-  date.setFullYear(year, month - 1, day);
+  // In UTC, so a day the device's zone skipped is still a calendar date; setUTCFullYear,
+  // since Date.UTC reads years 0-99 as 1900-1999.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
   // Out-of-range parts roll over (2月30日 -> 3月2日); such a value is not a real date.
-  const real = date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+  const real = date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
   return real ? `${month}月${day}日` : null;
 }
