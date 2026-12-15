@@ -43,6 +43,14 @@ function paragraphTexts(xml: string): string[] {
 /** 総評の節見出し（'3' と '  総評' の2つの TextRun からなる段落） */
 const EVALUATION_HEADING = '3  総評';
 
+/** Heading of section 4, which follows the evaluation */
+const IMPROVEMENT_HEADING = '4  部署担当者の改善策';
+
+/** Paragraphs between the evaluation heading and the divider before section 4 */
+function evaluationBody(paragraphs: string[]): string[] {
+  return paragraphs.slice(paragraphs.indexOf(EVALUATION_HEADING) + 1, paragraphs.indexOf(IMPROVEMENT_HEADING) - 1);
+}
+
 describe('buildDocxBlob（総評の出力）', () => {
   it('総評を行ごとの段落として出力する', async () => {
     const xml = await readDocumentXml(
@@ -63,7 +71,7 @@ describe('buildDocxBlob（総評の出力）', () => {
     const paragraphs = paragraphTexts(xml);
     const headingIndex = paragraphs.indexOf(EVALUATION_HEADING);
     expect(headingIndex).toBeGreaterThan(-1);
-    expect(paragraphs.slice(headingIndex + 1)).toEqual(['']);
+    expect(evaluationBody(paragraphs)).toEqual(['']);
   });
 
   it('総評が空白のみのときも未記載として扱う', async () => {
@@ -73,7 +81,23 @@ describe('buildDocxBlob（総評の出力）', () => {
     const paragraphs = paragraphTexts(xml);
     const headingIndex = paragraphs.indexOf(EVALUATION_HEADING);
     expect(headingIndex).toBeGreaterThan(-1);
-    expect(paragraphs.slice(headingIndex + 1)).toEqual(['']);
+    expect(evaluationBody(paragraphs)).toEqual(['']);
+  });
+});
+
+describe('buildDocxBlob（部署担当者の改善策）', () => {
+  it('総評のあとの最後の節として、区切り線・見出し・注記・書き込み用の表を出す', async () => {
+    const xml = await readDocumentXml(await buildDocxBlob(makeRoundData('手指衛生は良好'), [HYGIENE]));
+
+    const paragraphs = paragraphTexts(xml);
+    const evaluationIndex = paragraphs.indexOf(EVALUATION_HEADING);
+    const improvementIndex = paragraphs.indexOf(IMPROVEMENT_HEADING);
+    expect(evaluationIndex).toBeGreaterThan(-1);
+    expect(paragraphs.slice(evaluationIndex + 1, improvementIndex)).toEqual(['手指衛生は良好', '']);
+    expect(paragraphs.slice(improvementIndex + 1, improvementIndex + 2)).toEqual(['（改善策を記載し、　　月　　日までに ICT へ提出）']);
+    // The box is the last table of the body, after the note
+    const body = xml.slice(xml.indexOf('<w:body>'), xml.indexOf('<w:sectPr'));
+    expect(body.lastIndexOf('<w:tbl>')).toBeGreaterThan(body.indexOf('ICT へ提出'));
   });
 });
 

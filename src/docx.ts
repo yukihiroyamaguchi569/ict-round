@@ -1,7 +1,7 @@
 import {
   Document, Packer, Paragraph, TextRun, ImageRun, HeadingLevel,
   BorderStyle, AlignmentType, Table, TableRow, TableCell, WidthType, VerticalAlign,
-  ShadingType, TableLayoutType,
+  ShadingType, TableLayoutType, HeightRule,
 } from 'docx';
 import type { RoundData, Photo, ChecklistCategory, Rating } from './types';
 import { findItemById } from './checklistData';
@@ -145,17 +145,19 @@ export function buildPhotoTables(entries: PhotoEntry[], clr: DocxColors, tableWi
 }
 
 /** 番号付きの節見出し */
-function sectionHeading(num: string, title: string, clr: DocxColors): Paragraph {
+function sectionHeading(num: string, title: string, clr: DocxColors, keepNext = false): Paragraph {
   return new Paragraph({
     heading: HeadingLevel.HEADING_2,
+    keepNext,
     spacing: { before: 200, after: 160 },
     children: [new TextRun({ text: num, bold: true, size: 26, color: clr.primary }), new TextRun({ text: `  ${title}`, bold: true, size: 26, color: clr.text })],
   });
 }
 
 /** 節の前に引く区切り線 */
-function sectionDivider(clr: DocxColors): Paragraph {
+function sectionDivider(clr: DocxColors, keepNext = false): Paragraph {
   return new Paragraph({
+    keepNext,
     border: { top: { style: BorderStyle.SINGLE, size: 2, color: clr.line } },
     spacing: { before: 300 },
     children: [],
@@ -276,6 +278,38 @@ export function buildEvaluationSection(overallEvaluation: string, clr: DocxColor
   return [sectionDivider(clr), sectionHeading('3', '総評', clr), ...body];
 }
 
+/** Note under section 4: when to hand the improvement plan to the ICT. The month and day are left blank. */
+export function improvementNote(): string {
+  return '（改善策を記載し、　　月　　日までに ICT へ提出）';
+}
+
+/** Height of the box the department writes in: at least 3.5 cm (1984 twips); it grows as text is written in Word. */
+const IMPROVEMENT_BOX_MIN_H = 1984;
+
+/**
+ * 4. 部署担当者の改善策: the note and one empty box the department fills in.
+ * The divider, heading and note keep with the box, and the box never splits, so the section stays on one page.
+ */
+export function buildImprovementSection(clr: DocxColors): (Paragraph | Table)[] {
+  return [
+    sectionDivider(clr, true),
+    sectionHeading('4', '部署担当者の改善策', clr, true),
+    new Paragraph({ keepNext: true, spacing: { after: 80 }, children: [new TextRun({ text: improvementNote(), size: 22, color: clr.text })] }),
+    new Table({
+      width: { size: PORTRAIT_CONTENT_W, type: WidthType.DXA },
+      columnWidths: [PORTRAIT_CONTENT_W],
+      layout: TableLayoutType.FIXED,
+      rows: [
+        new TableRow({
+          height: { value: IMPROVEMENT_BOX_MIN_H, rule: HeightRule.ATLEAST },
+          cantSplit: true,
+          children: [new TableCell({ width: { size: PORTRAIT_CONTENT_W, type: WidthType.DXA }, children: [new Paragraph({ children: [] })] })],
+        }),
+      ],
+    }),
+  ];
+}
+
 export async function buildDocxBlob(roundData: RoundData, categories: ChecklistCategory[], isSample = false): Promise<Blob> {
   const clr = getDocxColors();
   const children: (Paragraph | Table)[] = [
@@ -283,6 +317,7 @@ export async function buildDocxBlob(roundData: RoundData, categories: ChecklistC
     ...buildChecklistSection(roundData, categories, clr),
     ...buildPhotoSection(roundData, categories, clr),
     ...buildEvaluationSection(roundData.overallEvaluation, clr),
+    ...buildImprovementSection(clr),
   ];
   const doc = new Document({ sections: [{ children }] });
   return Packer.toBlob(doc);

@@ -296,6 +296,18 @@ describe('ReportPreview of the sample round', () => {
   });
 });
 
+describe('ReportPreview sections', () => {
+  it('shows the improvement plan section after the evaluation, with the note and an empty box', async () => {
+    renderPreview();
+
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings.slice(-2)).toEqual(['3総評', '4部署担当者の改善策']);
+    // Keep the full-width spaces of the blank month and day as they are
+    expect(screen.getByText('（改善策を記載し、　　月　　日までに ICT へ提出）', { normalizer: (text) => text })).toBeInTheDocument();
+    await waitFor(() => expect(buildDocxBlob).toHaveBeenCalled());
+  });
+});
+
 describe('ReportPreview marking this device as having used rounds', () => {
   const ROUND_USED_KEY = 'icn-round:round-used';
 
