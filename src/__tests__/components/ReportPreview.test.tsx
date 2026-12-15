@@ -317,6 +317,26 @@ describe('ReportPreview improvement due date', () => {
   });
 });
 
+describe('ReportPreview photo comments', () => {
+  it('shows long comments of item and general photos in full, without clamping', async () => {
+    const itemComment = '手指消毒剤の開封日は書かれているが年度の記載がない。'.repeat(6);
+    const generalComment = `ナースステーション全体。${'ABCDEFGHIJ'.repeat(12)}`;
+    const photo = (id: string, comment: string) => ({ id, dataUrl: 'data:image/jpeg;base64,AA', comment, timestamp: '07:05' });
+    renderPreview(false, {
+      ...roundData,
+      checklistResults: [{ itemId: 'h1', rating: 'A', photos: [photo('p1', itemComment)] }],
+      generalPhotos: [photo('g1', generalComment)],
+    });
+
+    for (const comment of [itemComment, generalComment]) {
+      const paragraph = screen.getByText(comment);
+      expect(paragraph.className).not.toMatch(/line-clamp/);
+      expect(paragraph).toHaveClass('break-words');
+    }
+    await waitFor(() => expect(buildDocxBlob).toHaveBeenCalled());
+  });
+});
+
 describe('ReportPreview marking this device as having used rounds', () => {
   const ROUND_USED_KEY = 'icn-round:round-used';
 
