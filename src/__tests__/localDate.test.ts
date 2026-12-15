@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { localDateString } from '../localDate';
+import { formatDueDate, localDateString } from '../localDate';
 
 // Node re-reads process.env.TZ when it changes, so this pins the zone regardless of the machine or CI.
 beforeEach(() => {
@@ -35,5 +35,43 @@ describe('localDateString', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-05T22:00:00Z'));
     expect(localDateString()).toBe('2026-10-06');
+  });
+});
+
+describe('formatDueDate', () => {
+  it.each([
+    ['2026-12-26', '12月26日'],
+    ['2027-01-05', '1月5日'],
+    ['2028-02-29', '2月29日'],
+    ['2026-12-31', '12月31日'],
+  ])('%s を月日（ゼロ埋めなし）にする', (value, expected) => {
+    expect(formatDueDate(value)).toBe(expected);
+  });
+
+  it.each([
+    ['undefined', undefined],
+    ['空文字', ''],
+    ['時刻付き', '2026-12-26T10:00'],
+    ['スラッシュ区切り', '2026/12/26'],
+    ['ゼロ埋めなし', '2026-1-5'],
+    ['前後の空白', ' 2026-12-26'],
+    ['存在しない 2 月 30 日', '2026-02-30'],
+    ['うるう年でない 2 月 29 日', '2027-02-29'],
+    ['13 月', '2026-13-01'],
+    ['0 日', '2026-12-00'],
+  ])('%s は null', (_label, value) => {
+    expect(formatDueDate(value)).toBeNull();
+  });
+
+  it('端末の地域で飛ばされた日（Pacific/Apia の 2011-12-30）も暦の上の日付として扱う', () => {
+    vi.stubEnv('TZ', 'Pacific/Apia');
+    // Guard: the zone really skips this day here, so the test would catch a local-time check.
+    expect(new Date(2011, 11, 30).getDate()).toBe(31);
+    expect(formatDueDate('2011-12-30')).toBe('12月30日');
+  });
+
+  it('0〜99 年も 1900 年代に読み替えず、その年の暦で判定する', () => {
+    expect(formatDueDate('0004-02-29')).toBe('2月29日');
+    expect(formatDueDate('0100-02-29')).toBeNull();
   });
 });

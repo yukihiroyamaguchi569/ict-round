@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import {
   ROUNDS_KEY,
   storedRounds,
@@ -203,6 +203,39 @@ describe('App leaving a round', () => {
     expect(isStartScreen()).toBe(false);
     expect(progress()).toHaveTextContent('1/2');
     expect(storedRounds()).toEqual([]);
+  });
+
+  it('keeps the improvement due date through saving and reopening the round', async () => {
+    const { user } = renderApp();
+    await startRound(user);
+    await user.click(tab('総評'));
+    fireEvent.change(screen.getByLabelText('改善策の提出期限'), { target: { value: '2026-12-26' } });
+    await user.click(saveButton());
+    await saveSettled();
+    expect(storedRounds()[0].roundData.improvementDueDate).toBe('2026-12-26');
+    await user.click(homeButton());
+
+    await user.click(screen.getByRole('button', { name: /保存済みラウンドを開く/ }));
+    await user.click(screen.getByRole('button', { name: '開く' }));
+    await user.click(tab('総評'));
+    expect(screen.getByLabelText('改善策の提出期限')).toHaveValue('2026-12-26');
+    expect((await reportRound(user)).improvementDueDate).toBe('2026-12-26');
+  });
+
+  it('clearing the improvement due date entered after opening leaves nothing unsaved', async () => {
+    const { user } = renderApp();
+    await startRound(user);
+    await rateFirstItem(user);
+    await user.click(saveButton());
+    await saveSettled();
+    await user.click(tab('総評'));
+    const input = screen.getByLabelText('改善策の提出期限');
+    fireEvent.change(input, { target: { value: '2026-12-26' } });
+    fireEvent.change(input, { target: { value: '' } });
+
+    await user.click(homeButton());
+    expect(leaveDialogHeading()).not.toBeInTheDocument();
+    expect(isStartScreen()).toBe(true);
   });
 
   it('after saving, leaving does not ask until something changes again', async () => {

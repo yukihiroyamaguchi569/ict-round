@@ -90,6 +90,13 @@ export function setEvaluation(round: RoundData, overallEvaluation: string): Roun
   return { ...round, overallEvaluation };
 }
 
+/** An empty date removes the field, so clearing it brings the round back to how it was opened. */
+export function setImprovementDueDate(round: RoundData, date: string): RoundData {
+  const next: RoundData = { ...round, improvementDueDate: date };
+  if (!date) delete next.improvementDueDate;
+  return next;
+}
+
 export function setInspectorName(round: RoundData, inspectorName: string): RoundData {
   return { ...round, inspectorName };
 }

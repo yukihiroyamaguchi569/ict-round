@@ -33,10 +33,10 @@ const roundData: RoundData = {
 
 const FILE_NAME = /^ICTround_(\d{4}-\d{2}-\d{2})_[a-z0-9]{1,4}\.docx$/;
 
-function renderPreview(isSample?: boolean) {
+function renderPreview(isSample?: boolean, data: RoundData = roundData) {
   render(
     <ThemeProvider>
-      <ReportPreview roundData={roundData} categories={categories} isSample={isSample} onBack={() => {}} />
+      <ReportPreview roundData={data} categories={categories} isSample={isSample} onBack={() => {}} />
     </ThemeProvider>,
   );
   return userEvent.setup();
@@ -304,6 +304,15 @@ describe('ReportPreview sections', () => {
     expect(headings.slice(-2)).toEqual(['3総評', '4部署担当者の改善策']);
     // Keep the full-width spaces of the blank month and day as they are
     expect(screen.getByText('（改善策を記載し、　　月　　日までに ICT へ提出）', { normalizer: (text) => text })).toBeInTheDocument();
+    await waitFor(() => expect(buildDocxBlob).toHaveBeenCalled());
+  });
+});
+
+describe('ReportPreview improvement due date', () => {
+  it('shows the entered due date in the note', async () => {
+    renderPreview(false, { ...roundData, improvementDueDate: '2026-12-26' });
+
+    expect(screen.getByText('（改善策を記載し、12月26日までに ICT へ提出）')).toBeInTheDocument();
     await waitFor(() => expect(buildDocxBlob).toHaveBeenCalled());
   });
 });

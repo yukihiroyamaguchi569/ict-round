@@ -9,6 +9,7 @@ import {
   deleteGeneralPhoto,
   setEvaluation,
   setInspectorName,
+  setImprovementDueDate,
   savedRoundTitle,
   buildSavedRound,
   buildPhoto,
@@ -192,6 +193,29 @@ describe('deleteGeneralPhoto', () => {
     expect(deleteGeneralPhoto(before, 'missing')).toEqual(snapshot);
     deleteGeneralPhoto(before, 'g1');
     expect(before).toEqual(snapshot);
+  });
+});
+
+describe('setImprovementDueDate', () => {
+  it('日付を入れ、元のラウンドは変えない', () => {
+    const before = round();
+    expect(setImprovementDueDate(before, '2026-12-26')).toEqual({ ...round(), improvementDueDate: '2026-12-26' });
+    expect(before).toEqual(round());
+  });
+
+  it('日付を入れ直すと置き換わる', () => {
+    const withDate = setImprovementDueDate(round(), '2026-12-26');
+    expect(setImprovementDueDate(withDate, '2027-01-05').improvementDueDate).toBe('2027-01-05');
+  });
+
+  it('空にすると項目ごと消え、開いたときと同じ JSON に戻る', () => {
+    const cleared = setImprovementDueDate(setImprovementDueDate(round(), '2026-12-26'), '');
+    expect('improvementDueDate' in cleared).toBe(false);
+    expect(JSON.stringify(cleared)).toBe(JSON.stringify(round()));
+  });
+
+  it('日付の無いラウンドを空にしても項目は増えない', () => {
+    expect('improvementDueDate' in setImprovementDueDate(round(), '')).toBe(false);
   });
 });
 

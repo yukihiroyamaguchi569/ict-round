@@ -32,7 +32,7 @@ test('開始から評価・写真・総評を経て Word 出力した docx に�
 
   // Write the overall evaluation.
   await bottomTab(page, '総評').click();
-  await page.getByRole('textbox').fill(EVALUATION);
+  await page.locator('textarea').fill(EVALUATION);
 
   // The preview reflects the input.
   await page.getByRole('button', { name: 'レポート' }).click();

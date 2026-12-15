@@ -11,6 +11,7 @@ import {
   deleteGeneralPhoto,
   setEvaluation,
   setInspectorName,
+  setImprovementDueDate,
   buildSavedRound,
   saveErrorReason,
   roundSaveErrorMessage,
@@ -20,7 +21,7 @@ import { trackEvent } from './analytics';
 import { markRoundsUsed } from './roundUsage';
 import type { RoundDraft } from './roundDraft';
 
-/** Input updates of the round's checklist ratings, photos and evaluation. */
+/** Input updates of the round's checklist ratings, photos, evaluation and improvement due date. */
 function roundEdits(setRoundData: Dispatch<SetStateAction<RoundData>>) {
   return {
     changeRating: (itemId: string, rating: Rating) => setRoundData((prev) => setRating(prev, itemId, rating)),
@@ -29,6 +30,7 @@ function roundEdits(setRoundData: Dispatch<SetStateAction<RoundData>>) {
       setRoundData((prev) => deleteItemPhoto(prev, itemId, photoId)),
     deleteGeneralPhoto: (photoId: string) => setRoundData((prev) => deleteGeneralPhoto(prev, photoId)),
     changeEvaluation: (text: string) => setRoundData((prev) => setEvaluation(prev, text)),
+    changeImprovementDueDate: (date: string) => setRoundData((prev) => setImprovementDueDate(prev, date)),
   };
 }
 

@@ -66,12 +66,14 @@ function parseRoundData(value: unknown): RoundData | null {
 type RoundTexts = Omit<RoundData, 'checklistResults' | 'generalPhotos'>;
 
 function parseRoundTexts(value: Record<string, unknown>): RoundTexts | null {
-  const { inspectorName, wardName, startTime, overallEvaluation, checklistName } = value;
+  const { inspectorName, wardName, startTime, overallEvaluation, checklistName, improvementDueDate } = value;
   if (typeof inspectorName !== 'string' || typeof wardName !== 'string') return null;
   if (typeof startTime !== 'string' || typeof overallEvaluation !== 'string') return null;
   if (checklistName !== undefined && typeof checklistName !== 'string') return null;
   const texts: RoundTexts = { inspectorName, wardName, startTime, overallEvaluation };
   if (checklistName !== undefined) texts.checklistName = checklistName;
+  // A due date that is not a string is dropped alone; the rest of the draft is kept.
+  if (typeof improvementDueDate === 'string') texts.improvementDueDate = improvementDueDate;
   return texts;
 }
 
