@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import type { RoundData, ChecklistCategory } from '../types';
 import { findItemById } from '../checklistData';
-import { RATING_HEX, reportTitle } from '../docx';
+import { RATING_HEX, reportTitle, improvementNote } from '../docx';
 
 interface Props {
   roundData: RoundData;
@@ -137,6 +137,16 @@ export default function ReportDocument({ roundData, categories, isSample = false
         ) : (
           <p className="text-sm text-text-faint italic px-1">（総評は未入力です）</p>
         )}
+      </div>
+
+      {/* Section 4: Improvement plan the department writes in after export */}
+      <div>
+        <h2 className="text-sm font-extrabold text-text mb-3 flex items-center gap-2">
+          <span className="w-6 h-6 rounded-lg bg-primary text-white text-xs font-extrabold flex items-center justify-center" style={{ boxShadow: 'var(--t-btn-glow)' }}>4</span>
+          部署担当者の改善策
+        </h2>
+        <p className="text-sm text-text px-1 mb-2">{improvementNote()}</p>
+        <div className="h-24 border border-line rounded-t" aria-hidden="true" />
       </div>
 
     </div>

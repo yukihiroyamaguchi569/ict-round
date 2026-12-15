@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { Document, Packer, type Paragraph, type Table } from 'docx';
 import {
-  buildCoverSection, buildChecklistSection, buildPhotoSection, buildEvaluationSection, reportTitle,
+  buildCoverSection, buildChecklistSection, buildPhotoSection, buildEvaluationSection, buildImprovementSection, reportTitle,
   type DocxColors,
 } from '../docx';
 import type { ChecklistCategory, Photo, RoundData } from '../types';
@@ -333,5 +333,44 @@ describe('buildEvaluationSection', () => {
     const xml = await toXml(buildEvaluationSection(' \n ', CLR));
 
     expect(bodyLayout(xml).slice(2)).toEqual(['[after=80]']);
+  });
+});
+
+describe('buildImprovementSection', () => {
+  it('区切り線と節見出しの後に、提出期限の注記と、書き込み用の 1 行 1 列の表を並べる', async () => {
+    const xml = await toXml(buildImprovementSection(CLR));
+
+    expect(bodyLayout(xml)).toEqual([
+      '[before=300 border-top(2)#0000A7]',
+      '[Heading2 before=200 after=160] | *4(26)#0000A1 | *  部署担当者の改善策(26)#0000A4',
+      '[after=80] | （改善策を記載し、　　月　　日までに ICT へ提出）(22)#0000A4',
+      'TABLE',
+    ]);
+    const [table] = tables(xml);
+    expect(tableLayout(table)).toEqual([['9026 none / []']]);
+    expect(table).toContain('<w:tblLayout w:type="fixed"/>');
+    expect(table).toContain('<w:gridCol w:w="9026"/>');
+  });
+
+  it('枠は高さ 3.5 cm 以上（atLeast 1984）で、ページの境目で割れない', async () => {
+    const [table] = tables(await toXml(buildImprovementSection(CLR)));
+    const trPr = table.match(/<w:trPr>(.*?)<\/w:trPr>/)?.[1] ?? '';
+
+    expect(trPr).toContain('<w:cantSplit/>');
+    expect(trPr).toMatch(/<w:trHeight w:val="1984" w:hRule="atLeast"\/>/);
+  });
+
+  it('区切り線・見出し・注記は次の段落と同じページに置き、節が枠から離れない', async () => {
+    const body = (await toXml(buildImprovementSection(CLR))).replace(/<w:tbl>.*?<\/w:tbl>/g, '');
+    const paragraphs = [...body.matchAll(/<w:p(?:\s[^>]*)?>(.*?)<\/w:p>/g)].map(([, p]) => p);
+
+    expect(paragraphs).toHaveLength(3);
+    for (const p of paragraphs) expect(p).toContain('<w:keepNext/>');
+  });
+
+  it('1〜3 の節の区切り線と見出しには keepNext を付けない', async () => {
+    const xml = await toXml(buildEvaluationSection('良好', CLR));
+
+    expect(xml).not.toContain('<w:keepNext/>');
   });
 });
