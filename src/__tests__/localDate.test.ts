@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatDueDate, localDateAfterDays, localDateString } from '../localDate';
+import { daysUntilDate, formatDueDate, localDateAfterDays, localDateString } from '../localDate';
 
 // Node re-reads process.env.TZ when it changes, so this pins the zone regardless of the machine or CI.
 beforeEach(() => {
@@ -108,5 +108,26 @@ describe('localDateAfterDays', () => {
     expect(localDateAfterDays(new Date(2026, 2, 7, 23, 30), 7)).toBe('2026-03-14');
     // 2026-10-31 23:30; the clocks go back on 11-01
     expect(localDateAfterDays(new Date(2026, 9, 31, 23, 30), 7)).toBe('2026-11-07');
+  });
+});
+
+describe('daysUntilDate', () => {
+  it.each([
+    ['同じ日は 0', [2026, 10, 6, 23, 59], '2026-10-06', 0],
+    ['7 日後', [2026, 10, 6, 7, 0], '2026-10-13', 7],
+    ['年をまたぐ', [2026, 12, 28, 9, 0], '2027-01-04', 7],
+    ['うるう日をまたぐ', [2028, 2, 22, 9, 0], '2028-03-01', 8],
+    ['前の日は負', [2026, 10, 6, 7, 0], '2026-10-05', -1],
+  ])('%s', (_label, [year, month, day, hour, minute], value, expected) => {
+    expect(daysUntilDate(new Date(year, month - 1, day, hour, minute), value)).toBe(expected);
+  });
+
+  it.each([undefined, '', '2026-02-30', '2026/10/13'])('日付でない %j は null', (value) => {
+    expect(daysUntilDate(new Date(2026, 9, 6), value)).toBeNull();
+  });
+
+  it('夏時間の切り替えをまたいでも日数がずれない', () => {
+    vi.stubEnv('TZ', 'America/New_York');
+    expect(daysUntilDate(new Date(2026, 2, 7, 23, 30), '2026-03-14')).toBe(7);
   });
 });

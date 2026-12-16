@@ -18,6 +18,7 @@ import {
   saveErrorMessage,
   saveErrorReason,
   roundSaveErrorMessage,
+  parseStartDate,
 } from '../roundData';
 import type { Photo, RoundData, SavedChecklist } from '../types';
 
@@ -219,6 +220,13 @@ describe('setImprovementDueDate', () => {
   it('日付の無いラウンドを空にしても項目は増えない', () => {
     expect('improvementDueDate' in setImprovementDueDate(round(), '')).toBe(false);
   });
+
+  it('同じ日付なら元のラウンドをそのまま返す（変更にしない）', () => {
+    const withDate = setImprovementDueDate(round(), '2026-12-26');
+    expect(setImprovementDueDate(withDate, '2026-12-26')).toBe(withDate);
+    const without = round();
+    expect(setImprovementDueDate(without, '')).toBe(without);
+  });
 });
 
 describe('setImprovementHidden', () => {
@@ -377,5 +385,16 @@ describe('buildPhoto', () => {
     expect(p.comment).toBe('');
     expect(p.width).toBeUndefined();
     expect(p.height).toBeUndefined();
+  });
+});
+
+describe('parseStartDate', () => {
+  it('formatStartTime の形から端末の日付を読む', () => {
+    const date = parseStartDate('2026/10/06 07:00');
+    expect([date?.getFullYear(), date?.getMonth(), date?.getDate()]).toEqual([2026, 9, 6]);
+  });
+
+  it.each(['', '2026-10-06', '2026/02/30 07:00', '不明'])('読めない %j は null', (value) => {
+    expect(parseStartDate(value)).toBeNull();
   });
 });

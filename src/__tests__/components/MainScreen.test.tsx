@@ -53,7 +53,7 @@ function setup(overrides: Partial<Props> = {}) {
     onDeleteItemPhoto: vi.fn(),
     onDeleteGeneralPhoto: vi.fn(),
     onEvaluationChange: vi.fn(),
-    improvementEdits: { changeImprovementDueDate: vi.fn(), changeImprovementHidden: vi.fn(), changeImprovementRequest: vi.fn() },
+    improvementEdits: { changeImprovementDueDate: vi.fn(), changeImprovementHidden: vi.fn(), changeImprovementRequest: vi.fn(), dueDaysText: '7', changeImprovementDueDays: vi.fn() },
     onInspectorChange: vi.fn(),
     onReport: vi.fn(),
     onSave: vi.fn(() => Promise.resolve(true)),
@@ -293,7 +293,7 @@ describe('MainScreen tabs', () => {
 
   it('shows the evaluation tab with the current text', () => {
     setup({ activeTab: 'evaluation', roundData: round({ overallEvaluation: '良好' }) });
-    expect(screen.getByRole('textbox')).toHaveValue('良好');
+    expect(screen.getByPlaceholderText(/全体的な感染対策の遵守状況/)).toHaveValue('良好');
     expect(screen.queryByText('入力進捗')).not.toBeInTheDocument();
   });
 
@@ -307,7 +307,7 @@ describe('MainScreen tabs', () => {
     expect(props.onAddPhoto).toHaveBeenCalledWith(undefined);
 
     rerender({ activeTab: 'evaluation' });
-    await user.type(screen.getByRole('textbox'), 'x');
+    await user.type(screen.getByPlaceholderText(/全体的な感染対策の遵守状況/), 'x');
     expect(props.onEvaluationChange).toHaveBeenCalledWith('x');
   });
 

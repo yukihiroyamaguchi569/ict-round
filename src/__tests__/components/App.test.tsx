@@ -140,7 +140,7 @@ describe('App round start', () => {
     await startRound(user);
     await rateFirstItem(user);
     await user.click(tab('総評'));
-    await user.type(screen.getByRole('textbox'), '前回の総評');
+    await user.type(screen.getByPlaceholderText(/全体的な感染対策の遵守状況/), '前回の総評');
     await user.click(homeButton());
     await user.click(screen.getByRole('button', { name: '保存せずに戻る' }));
 

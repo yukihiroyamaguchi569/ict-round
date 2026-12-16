@@ -66,7 +66,7 @@ function draftEvents() {
 async function editRound(user: User) {
   await rateFirstItem(user, 'B');
   await user.click(tab('総評'));
-  await user.type(screen.getByRole('textbox'), '途中の総評');
+  await user.type(screen.getByPlaceholderText(/全体的な感染対策の遵守状況/), '途中の総評');
   await user.click(tab('写真'));
   await user.click(screen.getByRole('button', { name: '写真を追加' }));
   await user.click(screen.getByRole('button', { name: 'stub-add' }));
