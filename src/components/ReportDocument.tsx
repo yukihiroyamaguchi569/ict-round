@@ -122,6 +122,9 @@ function ReportImprovement({ roundData }: Pick<Props, 'roundData'>) {
   );
 }
 
+/** Column widths of the section 5 table on screen; wider than the .docx's 15 % for 項目番号 so each heading stays on one line at phone widths */
+const CONFIRM_PREVIEW_WIDTHS = ['w-[20%]', 'w-[48%]', 'w-[16%]', 'w-[16%]'];
+
 /** 5. 改善策および確認: the heading row and the empty rows written in by hand, as in the .docx */
 function ReportConfirm() {
   return (
@@ -134,7 +137,7 @@ function ReportConfirm() {
         <thead>
           <tr className="bg-white">
             {CONFIRM_TABLE_HEADINGS.map((heading, i) => (
-              <th key={heading} className={`px-1 py-1.5 font-bold text-text-muted border border-line ${i === 1 ? 'w-[55%]' : 'w-[15%]'}`}>{heading}</th>
+              <th key={heading} className={`px-1 py-1.5 font-bold text-text-muted border border-line whitespace-nowrap ${CONFIRM_PREVIEW_WIDTHS[i]}`}>{heading}</th>
             ))}
           </tr>
         </thead>

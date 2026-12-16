@@ -63,7 +63,11 @@ describe('ReportDocument section 5', () => {
     expect(headings.slice(-2)).toEqual(['4部署担当者の改善策', '5改善策および確認']);
     const table = screen.getAllByRole('table').at(-1);
     if (!table) throw new Error('no table');
-    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['項目番号', '部署改善案', '入力者', '確認者']);
+    const headers = within(table).getAllByRole('columnheader');
+    expect(headers.map((th) => th.textContent)).toEqual(['項目番号', '部署改善案', '入力者', '確認者']);
+    // 項目番号 gets more room than in the .docx so it stays on one line at phone widths
+    expect(headers.map((th) => th.className.match(/w-\[(\d+)%\]/)?.[1])).toEqual(['20', '48', '16', '16']);
+    for (const th of headers) expect(th).toHaveClass('whitespace-nowrap');
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(5);
     for (const row of rows) expect(within(row).getAllByRole('cell').every((cell) => cell.textContent === '')).toBe(true);
