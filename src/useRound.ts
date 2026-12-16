@@ -12,8 +12,6 @@ import {
   setEvaluation,
   setInspectorName,
   setImprovementDueDate,
-  setImprovementHidden,
-  setImprovementRequest,
   buildSavedRound,
   saveErrorReason,
   roundSaveErrorMessage,
@@ -21,11 +19,8 @@ import {
 import { buildSampleRound, type SamplePhotoImages } from './sampleRound';
 import { trackEvent } from './analytics';
 import { markRoundsUsed } from './roundUsage';
-import { readImprovementDefaults, rememberImprovementDefault, withImprovementDefaults } from './improvementDefaults';
-import { localDateAfterDays } from './localDate';
-
-/** Days after the round's date that a new round's improvement plan is due */
-const DUE_DAYS = 7;
+import { readImprovementDefaults, withImprovementDefaults } from './improvementDefaults';
+import { dueDateFor, useImprovementSettings } from './useImprovementSettings';
 import type { RoundDraft } from './roundDraft';
 
 /** Input updates of the round's checklist ratings, photos, evaluation and improvement due date. */
@@ -41,25 +36,11 @@ function roundEdits(setRoundData: Dispatch<SetStateAction<RoundData>>) {
   };
 }
 
-/** Updates of whether section 4 is left out and of the ICT's request; also remembered for the next round when remember is set. */
-function improvementSettingEdits(setRoundData: Dispatch<SetStateAction<RoundData>>, remember: boolean) {
-  return {
-    changeImprovementHidden: (hidden: boolean) => {
-      setRoundData((prev) => setImprovementHidden(prev, hidden));
-      if (remember) rememberImprovementDefault({ hidden });
-    },
-    changeImprovementRequest: (request: string) => {
-      setRoundData((prev) => setImprovementRequest(prev, request));
-      if (remember) rememberImprovementDefault({ request });
-    },
-  };
-}
-
-/** A new round started now: due DUE_DAYS after today, with the section 4 settings this device remembers. */
+/** A new round started now, with the section 4 settings this device remembers (due 7 days after today unless set otherwise). */
 function newRound(checklist: SavedChecklist, name: string, wardName: string, now: Date): RoundData {
+  const defaults = readImprovementDefaults();
   const round = createRound(checklist, name, wardName, formatStartTime(now));
-  const withDueDate = setImprovementDueDate(round, localDateAfterDays(now, DUE_DAYS));
-  return withImprovementDefaults(withDueDate, readImprovementDefaults());
+  return withImprovementDefaults(setImprovementDueDate(round, dueDateFor(round, defaults.dueDays, now)), defaults);
 }
 
 /** Builds the round and hands it to persist; on failure of either records round_save_error, alerts and returns false. */
@@ -90,6 +71,7 @@ export function useRound() {
   // The round data as opened or last saved; the round updates always return a new object, so a
   // different reference means a change since. null: changed since (a restored draft).
   const [cleanData, setCleanData] = useState<RoundData | null>(EMPTY_ROUND);
+  const { resetDueDays, ...improvementSettings } = useImprovementSettings(setRoundData, isSample);
 
   const open = (data: RoundData, id: string | null, sample = false) => {
     setRoundData(data);
@@ -97,6 +79,7 @@ export function useRound() {
     savedSnapshotRef.current = snapshotRound(data);
     setSavedRoundId(id);
     setIsSample(sample);
+    resetDueDays(sample);
   };
 
   return {
@@ -141,7 +124,7 @@ export function useRound() {
     },
     hasUnsavedChanges: () => !isSample && hasUnsavedChanges(roundData, savedSnapshotRef.current),
     ...roundEdits(setRoundData),
-    ...improvementSettingEdits(setRoundData, !isSample),
+    ...improvementSettings,
     changeInspector: (name: string) => {
       setRoundData((prev) => setInspectorName(prev, name));
       if (!isSample) setCarriedInspectorName(name);

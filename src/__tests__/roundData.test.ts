@@ -18,6 +18,7 @@ import {
   saveErrorMessage,
   saveErrorReason,
   roundSaveErrorMessage,
+  parseStartDate,
 } from '../roundData';
 import type { Photo, RoundData, SavedChecklist } from '../types';
 
@@ -377,5 +378,16 @@ describe('buildPhoto', () => {
     expect(p.comment).toBe('');
     expect(p.width).toBeUndefined();
     expect(p.height).toBeUndefined();
+  });
+});
+
+describe('parseStartDate', () => {
+  it('formatStartTime の形から端末の日付を読む', () => {
+    const date = parseStartDate('2026/10/06 07:00');
+    expect([date?.getFullYear(), date?.getMonth(), date?.getDate()]).toEqual([2026, 9, 6]);
+  });
+
+  it.each(['', '2026-10-06', '2026/02/30 07:00', '不明'])('読めない %j は null', (value) => {
+    expect(parseStartDate(value)).toBeNull();
   });
 });

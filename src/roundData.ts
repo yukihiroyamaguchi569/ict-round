@@ -17,6 +17,16 @@ export function formatStartTime(date: Date): string {
   return date.toLocaleString('ja-JP', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
+/** The device-local date of a start time made by formatStartTime ("2026/10/06 07:00"); null when it cannot be read. */
+export function parseStartDate(startTime: string): Date | null {
+  const match = /^(\d{4})\/(\d{1,2})\/(\d{1,2})/.exec(startTime);
+  if (!match) return null;
+  const [year, month, day] = match.slice(1).map(Number);
+  const date = new Date(2000, 0, 1, 12);
+  date.setFullYear(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
+}
+
 /** A fresh round with every item of the checklist unrated. */
 export function createRound(
   checklist: SavedChecklist,

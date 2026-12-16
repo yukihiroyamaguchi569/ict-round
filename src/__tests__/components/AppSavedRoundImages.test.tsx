@@ -162,7 +162,7 @@ describe('App while a save runs', () => {
     const release = holdSave();
     await user.click(saveButton());
     await user.click(tab('総評'));
-    await user.type(screen.getByRole('textbox'), '保存中の入力');
+    await user.type(screen.getByPlaceholderText(/全体的な感染対策の遵守状況/), '保存中の入力');
     await release();
 
     expect(storedRounds()[0].roundData.overallEvaluation).toBe('');
@@ -178,7 +178,7 @@ describe('App while a save runs', () => {
     const { user } = renderApp();
     await startRound(user);
     await user.click(tab('総評'));
-    await user.type(screen.getByRole('textbox'), '総評');
+    await user.type(screen.getByPlaceholderText(/全体的な感染対策の遵守状況/), '総評');
     await user.click(homeButton());
     const release = holdSave();
     await user.click(screen.getByRole('button', { name: '保存して戻る' }));
@@ -197,8 +197,8 @@ describe('App while a save runs', () => {
     const { user } = renderApp();
     await startRound(user);
     await user.click(tab('総評'));
-    await user.type(screen.getByRole('textbox'), '総評');
-    const evaluation = screen.getByRole('textbox');
+    await user.type(screen.getByPlaceholderText(/全体的な感染対策の遵守状況/), '総評');
+    const evaluation = screen.getByPlaceholderText(/全体的な感染対策の遵守状況/);
     await user.click(homeButton());
 
     expect(evaluation.closest('[inert]')).not.toBeNull();
@@ -215,11 +215,11 @@ describe('App while a save runs', () => {
     const { user } = renderApp();
     await startRound(user);
     await user.click(tab('総評'));
-    await user.type(screen.getByRole('textbox'), '総評');
+    await user.type(screen.getByPlaceholderText(/全体的な感染対策の遵守状況/), '総評');
     await user.click(homeButton());
     await user.click(screen.getByRole('button', { name: 'キャンセル' }));
 
-    expect(screen.getByRole('textbox').closest('[inert]')).toBeNull();
+    expect(screen.getByPlaceholderText(/全体的な感染対策の遵守状況/).closest('[inert]')).toBeNull();
     expect(tab('写真').closest('[inert]')).toBeNull();
   });
 
@@ -229,7 +229,7 @@ describe('App while a save runs', () => {
     const { user } = renderApp();
     await startRound(user);
     await user.click(tab('総評'));
-    await user.type(screen.getByRole('textbox'), '総評');
+    await user.type(screen.getByPlaceholderText(/全体的な感染対策の遵守状況/), '総評');
     await user.click(homeButton());
     await user.click(screen.getByRole('button', { name: '保存して戻る' }));
     await saveSettled();

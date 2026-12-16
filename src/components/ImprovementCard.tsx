@@ -10,7 +10,13 @@ export interface ImprovementEdits {
   changeImprovementHidden: (hidden: boolean) => void;
   /** '' when none is chosen */
   changeImprovementRequest: (request: string) => void;
+  /** Text of the "[ n ] 日後" field */
+  dueDaysText: string;
+  /** Sets the due date that many days after the round when accepted (1-365, or blank for none) */
+  changeImprovementDueDays: (text: string) => void;
 }
+
+const DAY_PRESETS = ['3', '7'];
 
 interface Props {
   roundData: RoundData;
@@ -22,6 +28,35 @@ function requestChoices(current?: string): string[] {
   const choices: string[] = [...IMPROVEMENT_REQUESTS];
   if (current && !choices.includes(current)) choices.push(current);
   return choices;
+}
+
+/** "[ n ] 日後" and the 3 / 7 day buttons below the due date: how many days after the round it is due */
+function DueDaysRow({ id, edits }: { id: string; edits: ImprovementEdits }) {
+  return (
+    <div className="flex items-center gap-2 mt-2">
+      <label htmlFor={id} className="sr-only">提出期限をラウンドの何日後にするか</label>
+      <input
+        id={id}
+        type="text"
+        inputMode="numeric"
+        value={edits.dueDaysText}
+        onChange={(e) => edits.changeImprovementDueDays(e.target.value)}
+        className="w-16 px-2 py-2 text-base text-center rounded-t border-2 border-line bg-surface text-text focus:border-primary focus:outline-none"
+      />
+      <span className="text-base text-text">日後</span>
+      {DAY_PRESETS.map((days) => (
+        <button
+          key={days}
+          type="button"
+          aria-pressed={edits.dueDaysText === days}
+          onClick={() => edits.changeImprovementDueDays(days)}
+          className="h-10 px-3 rounded-t border-2 border-line text-sm font-bold text-text-muted aria-pressed:border-primary aria-pressed:bg-primary-light aria-pressed:text-primary"
+        >
+          {days}日後
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /** Card on the evaluation tab: whether section 4 goes into the report, and its due date and the ICT's request while it does. */
@@ -51,6 +86,7 @@ export default function ImprovementCard({ roundData, edits }: Props) {
             onChange={(e) => edits.changeImprovementDueDate(e.target.value)}
             className="w-full px-4 py-3 text-base rounded-t border-2 border-line bg-surface text-text focus:border-primary focus:outline-none"
           />
+          <DueDaysRow id={`${id}-days`} edits={edits} />
           <p className="text-xs text-text-faint mt-2 leading-relaxed">
             報告書の「4 部署担当者の改善策」に「○月○日までに ICT へ提出」と出ます。空欄なら日付は空けて出ます。
           </p>

@@ -44,7 +44,7 @@ describe('App round editing', () => {
     const { user } = renderApp();
     await startRound(user);
     await user.click(tab('総評'));
-    await user.type(screen.getByRole('textbox'), '良好でした');
+    await user.type(screen.getByPlaceholderText(/全体的な感染対策の遵守状況/), '良好でした');
 
     expect((await reportRound(user)).overallEvaluation).toBe('良好でした');
   });
