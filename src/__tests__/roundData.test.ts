@@ -8,6 +8,8 @@ import {
   deleteItemPhoto,
   deleteGeneralPhoto,
   setEvaluation,
+  setImprovementConfirm,
+  reportHasConfirm,
   setInspectorName,
   setImprovementDueDate,
   setImprovementHidden,
@@ -253,6 +255,24 @@ describe('setImprovementRequest', () => {
     const cleared = setImprovementRequest(chosen, '');
     expect('improvementRequest' in cleared).toBe(false);
     expect(JSON.stringify(cleared)).toBe(JSON.stringify(round()));
+  });
+});
+
+describe('setImprovementConfirm / reportHasConfirm', () => {
+  it('付けるときだけ true を持ち、外すと項目ごと消えて開いたときと同じ JSON に戻る', () => {
+    const on = setImprovementConfirm(round(), true);
+    expect(on.improvementConfirm).toBe(true);
+
+    const off = setImprovementConfirm(on, false);
+    expect('improvementConfirm' in off).toBe(false);
+    expect(JSON.stringify(off)).toBe(JSON.stringify(round()));
+  });
+
+  it('4 を報告書に入れ、確認欄がオンのときだけ確認欄を出す', () => {
+    expect(reportHasConfirm(round())).toBe(false);
+    expect(reportHasConfirm(setImprovementConfirm(round(), true))).toBe(true);
+    expect(reportHasConfirm(setImprovementHidden(setImprovementConfirm(round(), true), true))).toBe(false);
+    expect(reportHasConfirm(setImprovementHidden(round(), true))).toBe(false);
   });
 });
 

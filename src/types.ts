@@ -48,6 +48,8 @@ export interface RoundData {
   improvementHidden?: boolean;
   /** The ICT's request shown in section 4, as chosen (one of IMPROVEMENT_REQUESTS); absent when none is chosen */
   improvementRequest?: string;
+  /** true when the report carries the blank columns for the audit's confirmation (while section 4 is included); absent otherwise */
+  improvementConfirm?: boolean;
 }
 
 /**

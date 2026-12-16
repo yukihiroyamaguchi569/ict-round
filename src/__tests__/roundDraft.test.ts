@@ -123,6 +123,18 @@ describe('parseStoredDraft', () => {
     }
   });
 
+  it('keeps improvementConfirm only when it is true, dropping other values alone', () => {
+    const record = stored();
+    record.roundData.improvementConfirm = true;
+    expect(parseStoredDraft(record)?.roundData.improvementConfirm).toBe(true);
+
+    for (const value of [false, 'true', 1, null]) {
+      const broken: StoredDraft = structuredClone(stored());
+      Object.assign(broken.roundData, { improvementConfirm: value });
+      expect(parseStoredDraft(broken)).toEqual(stored());
+    }
+  });
+
   it('keeps a string improvementRequest and drops other values alone', () => {
     const record = stored();
     record.roundData.improvementRequest = '部署の改善策を記入して下さい';

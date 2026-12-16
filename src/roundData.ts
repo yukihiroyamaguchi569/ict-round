@@ -116,6 +116,18 @@ export function setImprovementHidden(round: RoundData, hidden: boolean): RoundDa
   return next;
 }
 
+/** Turning the confirmation columns off removes the field, so switching it back brings the round back to how it was opened. */
+export function setImprovementConfirm(round: RoundData, confirm: boolean): RoundData {
+  const next: RoundData = { ...round, improvementConfirm: true };
+  if (!confirm) delete next.improvementConfirm;
+  return next;
+}
+
+/** Whether the report carries the confirmation columns: only with section 4 included and the setting on. Shared by the .docx and the preview. */
+export function reportHasConfirm(round: RoundData): boolean {
+  return !round.improvementHidden && round.improvementConfirm === true;
+}
+
 /** The requests the ICT can choose to show in section 4, word for word */
 export const IMPROVEMENT_REQUESTS = [
   '部署の改善策を記入して下さい',

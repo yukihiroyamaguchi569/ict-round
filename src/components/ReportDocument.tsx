@@ -1,15 +1,27 @@
 import { useRef } from 'react';
 import type { RoundData, ChecklistCategory } from '../types';
 import { findItemById } from '../checklistData';
-import { RATING_HEX, reportTitle, improvementNote } from '../docx';
+import { RATING_HEX, reportTitle, improvementNote, roundDateLabel, CONFIRM_DATE_BLANK } from '../docx';
+import { reportHasConfirm } from '../roundData';
 
 interface Props {
   roundData: RoundData;
   categories: ChecklistCategory[];
 }
 
-/** 1. チェックリスト: 全項目と評価の表 */
+/** Heading of a rating column: the date line over the label, as in the .docx; kept on one line at phone widths */
+function RatingHeading({ date, label }: { date: string; label: string }) {
+  return (
+    <th className="text-center px-1 py-1.5 font-bold text-text-muted border border-line w-[12%] leading-tight whitespace-nowrap">
+      <span className="block text-[10px] font-normal">{date}</span>
+      {label}
+    </th>
+  );
+}
+
+/** 1. チェックリスト: 全項目と評価の表; with the confirmation columns (reportHasConfirm), the rating column carries the date and a blank confirm column follows */
 function ReportChecklist({ roundData, categories }: Props) {
+  const confirm = reportHasConfirm(roundData);
   return (
     <div>
       <h2 className="text-sm font-extrabold text-text mb-3 flex items-center gap-2">
@@ -21,7 +33,14 @@ function ReportChecklist({ roundData, categories }: Props) {
           <tr className="bg-white">
             <th className="text-left px-2 py-1.5 font-bold text-text-muted border border-line w-[14%]">ジャンル</th>
             <th className="text-left px-2 py-1.5 font-bold text-text-muted border border-line">チェック項目</th>
-            <th className="text-center px-2 py-1.5 font-bold text-text-muted border border-line w-[7%]">評価</th>
+            {confirm ? (
+              <>
+                <RatingHeading date={roundDateLabel(roundData.startTime) ?? CONFIRM_DATE_BLANK} label="評価" />
+                <RatingHeading date={CONFIRM_DATE_BLANK} label="確認" />
+              </>
+            ) : (
+              <th className="text-center px-2 py-1.5 font-bold text-text-muted border border-line w-[7%]">評価</th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -45,6 +64,7 @@ function ReportChecklist({ roundData, categories }: Props) {
                       {rating ?? '—'}
                     </span>
                   </td>
+                  {confirm && <td className="border border-line" />}
                 </tr>
               );
             })

@@ -14,14 +14,14 @@ function round(): RoundData {
 
 describe('readImprovementDefaults / rememberImprovementDefault', () => {
   it('何も覚えていなければ「入れる」「選ばない」', () => {
-    expect(readImprovementDefaults()).toEqual({ hidden: false, request: '', dueDays: 7 });
+    expect(readImprovementDefaults()).toEqual({ hidden: false, request: '', dueDays: 7, confirm: false });
   });
 
   it('変えた設定を覚え、もう一方の設定は残す', () => {
     rememberImprovementDefault({ hidden: true });
     rememberImprovementDefault({ request: '次回ラウンドまでに改善してください' });
 
-    expect(readImprovementDefaults()).toEqual({ hidden: true, request: '次回ラウンドまでに改善してください', dueDays: 7 });
+    expect(readImprovementDefaults()).toEqual({ hidden: true, request: '次回ラウンドまでに改善してください', dueDays: 7, confirm: false });
     expect(JSON.parse(localStorage.getItem(KEY) ?? '')).toEqual({ hidden: true, request: '次回ラウンドまでに改善してください' });
   });
 
@@ -44,12 +44,12 @@ describe('readImprovementDefaults / rememberImprovementDefault', () => {
     ['空の依頼の文', '{"hidden":1,"request":""}'],
   ])('%s は覚えていないものとして扱う', (_label, raw) => {
     localStorage.setItem(KEY, raw);
-    expect(readImprovementDefaults()).toEqual({ hidden: false, request: '', dueDays: 7 });
+    expect(readImprovementDefaults()).toEqual({ hidden: false, request: '', dueDays: 7, confirm: false });
   });
 
   it('型の違う項目だけを捨て、読める項目は使う', () => {
     localStorage.setItem(KEY, '{"hidden":"yes","request":"以前の文言の依頼です"}');
-    expect(readImprovementDefaults()).toEqual({ hidden: false, request: '以前の文言の依頼です', dueDays: 7 });
+    expect(readImprovementDefaults()).toEqual({ hidden: false, request: '以前の文言の依頼です', dueDays: 7, confirm: false });
   });
 
   it('書き込みに失敗しても throw しない', () => {
@@ -63,21 +63,46 @@ describe('readImprovementDefaults / rememberImprovementDefault', () => {
     vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
       throw new Error('denied');
     });
-    expect(readImprovementDefaults()).toEqual({ hidden: false, request: '', dueDays: 7 });
+    expect(readImprovementDefaults()).toEqual({ hidden: false, request: '', dueDays: 7, confirm: false });
+  });
+});
+
+describe('confirm', () => {
+  it('監査用の確認欄を覚え、オフに戻すと忘れる', () => {
+    rememberImprovementDefault({ confirm: true });
+    expect(JSON.parse(localStorage.getItem(KEY) ?? '')).toEqual({ confirm: true });
+    expect(readImprovementDefaults().confirm).toBe(true);
+
+    rememberImprovementDefault({ confirm: false });
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('confirm の無い今までの設定はそのまま読み、確認欄はオフ', () => {
+    localStorage.setItem(KEY, '{"hidden":true,"request":"部署の改善策を記入して下さい","dueDays":3}');
+    expect(readImprovementDefaults()).toEqual({ hidden: true, request: '部署の改善策を記入して下さい', dueDays: 3, confirm: false });
+  });
+
+  it.each(['true', 1, null])('true 以外の値 %j はオフとして扱う', (value) => {
+    localStorage.setItem(KEY, JSON.stringify({ confirm: value }));
+    expect(readImprovementDefaults().confirm).toBe(false);
   });
 });
 
 describe('withImprovementDefaults', () => {
   it('覚えた設定をラウンドに入れる', () => {
-    expect(withImprovementDefaults(round(), { hidden: true, request: '早急に改善が必要です。ICTが介入します。', dueDays: 7 })).toEqual({
+    expect(withImprovementDefaults(round(), { hidden: true, request: '早急に改善が必要です。ICTが介入します。', dueDays: 7, confirm: false })).toEqual({
       ...round(),
       improvementHidden: true,
       improvementRequest: '早急に改善が必要です。ICTが介入します。',
     });
   });
 
+  it('覚えた確認欄をラウンドに入れる', () => {
+    expect(withImprovementDefaults(round(), { hidden: false, request: '', dueDays: 7, confirm: true })).toEqual({ ...round(), improvementConfirm: true });
+  });
+
   it('既定の値ならラウンドに項目を足さない', () => {
-    expect(JSON.stringify(withImprovementDefaults(round(), { hidden: false, request: '', dueDays: 7 }))).toBe(JSON.stringify(round()));
+    expect(JSON.stringify(withImprovementDefaults(round(), { hidden: false, request: '', dueDays: 7, confirm: false }))).toBe(JSON.stringify(round()));
   });
 });
 
@@ -87,7 +112,7 @@ describe('due days', () => {
     expect(JSON.parse(localStorage.getItem(KEY) ?? '')).toEqual({ dueDays: 3 });
     expect(readImprovementDefaults().dueDays).toBe(3);
 
-    rememberImprovementDefault({ dueDays: 7 });
+    rememberImprovementDefault({ dueDays: 7, confirm: false });
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 
@@ -99,7 +124,7 @@ describe('due days', () => {
 
   it.each([0, 366, 2.5, -3, '3', true])('読めない日数 %j は覚えていないもの（7）として扱う', (value) => {
     localStorage.setItem(KEY, JSON.stringify({ hidden: true, dueDays: value }));
-    expect(readImprovementDefaults()).toEqual({ hidden: true, request: '', dueDays: 7 });
+    expect(readImprovementDefaults()).toEqual({ hidden: true, request: '', dueDays: 7, confirm: false });
   });
 });
 

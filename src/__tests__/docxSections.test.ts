@@ -211,6 +211,42 @@ describe('buildChecklistSection', () => {
   });
 });
 
+describe('buildChecklistSection with the confirmation columns', () => {
+  const results: RoundData['checklistResults'] = [{ itemId: 'h1', rating: 'A', photos: [] }];
+
+  it('評価の列の見出しをラウンドの日付と「評価」の 2 段にし、右に「　月　日／確認」の空欄の列を足す', async () => {
+    const xml = await toXml(buildChecklistSection(makeRound({ startTime: '2026/12/17 10:00', checklistResults: results, improvementConfirm: true }), [CATEGORIES[0]], CLR));
+
+    expect(tableLayout(tables(xml)[0])).toEqual([
+      [
+        '1300 0000A2 / [] | *ジャンル(18)#0000A1',
+        '5726 0000A2 / [] | *チェック項目(18)#0000A1',
+        '1000 0000A2 / [center] | 12月17日(16)#0000A1 / [center] | *評価(18)#0000A1',
+        '1000 0000A2 / [center] | 　月　日(16)#0000A1 / [center] | *確認(18)#0000A1',
+      ],
+      ['1300 FFFFFF / [] | 手指衛生(18)#0000A5', '5726 FFFFFF / [] | 手指消毒剤が配置されている(18)#0000A4', '1000 FFFFFF / [center] | *A(22)#059669', '1000 FFFFFF / []'],
+      ['1300 FFFFFF / [] | 手指衛生(18)#0000A5', '5726 FFFFFF / [] | 5つのタイミングが掲示されている(18)#0000A4', '1000 FFFFFF / [center] | *—(22)#0000A6', '1000 FFFFFF / []'],
+    ]);
+  });
+
+  it('ラウンドの日付が読めなければ評価の列の日付も空欄にする', async () => {
+    const xml = await toXml(buildChecklistSection(makeRound({ startTime: '不明', improvementConfirm: true }), [CATEGORIES[0]], CLR));
+
+    expect(tableLayout(tables(xml)[0])[0][2]).toBe('1000 0000A2 / [center] | 　月　日(16)#0000A1 / [center] | *評価(18)#0000A1');
+  });
+
+  it.each([
+    ['確認欄がオフ', {}],
+    ['4 を報告書に入れない', { improvementConfirm: true, improvementHidden: true }],
+  ])('%s なら今までと同じ表にする', async (_label, overrides: Partial<RoundData>) => {
+    const plain = await toXml(buildChecklistSection(makeRound({ checklistResults: results }), CATEGORIES, CLR));
+    const xml = await toXml(buildChecklistSection(makeRound({ checklistResults: results, ...overrides }), CATEGORIES, CLR));
+
+    expect(xml).toBe(plain);
+    expect(tableLayout(tables(xml)[0])[0]).toHaveLength(3);
+  });
+});
+
 describe('buildPhotoSection', () => {
   it('写真が1枚も無ければ節ごと出さない', () => {
     const round = makeRound({ checklistResults: [{ itemId: 'h1', rating: 'A', photos: [] }] });
