@@ -11,6 +11,9 @@ export interface ImprovementDefaults {
   request: string;
 }
 
+/** Days after the round's date that a new round (and the sample) is due */
+export const DEFAULT_DUE_DAYS = 7;
+
 const NONE: ImprovementDefaults = { hidden: false, request: '' };
 
 /** The remembered settings; anything unreadable counts as not remembered. */

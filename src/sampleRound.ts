@@ -1,6 +1,8 @@
 import type { Photo, Rating, RoundData } from './types';
 import { CHECKLIST_CATEGORIES } from './checklistData';
 import { addPhoto, createRound, formatStartTime } from './roundData';
+import { localDateAfterDays } from './localDate';
+import { DEFAULT_DUE_DAYS } from './improvementDefaults';
 
 // The sample round a first-time user can try: the built-in checklist filled in, with photos and an
 // overall evaluation, so the report can be exported right away. It is never saved.
@@ -86,6 +88,8 @@ export function buildSampleRound(now: Date, images: SamplePhotoImages): RoundDat
   const round = createRound(SAMPLE_CHECKLIST, SAMPLE_INSPECTOR_NAME, SAMPLE_WARD_NAME, formatStartTime(now));
   const rated: RoundData = {
     ...round,
+    // The default days, never the ones this device remembers
+    improvementDueDate: localDateAfterDays(now, DEFAULT_DUE_DAYS),
     checklistResults: round.checklistResults.map((r) => ({ ...r, rating: SAMPLE_RATINGS[r.itemId] ?? 'A' })),
     overallEvaluation: SAMPLE_EVALUATION,
   };

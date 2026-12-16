@@ -68,8 +68,8 @@ describe('App section 4 settings remembered on this device', () => {
     await user.click(tab('総評'));
     expect(includeBox()).toBeChecked();
     expect(screen.getByLabelText('ICT からの依頼')).toHaveValue('');
-    // The sample keeps its own (absent) due date.
-    expect(screen.getByLabelText('改善策の提出期限')).toHaveValue('');
+    // Due 7 days after the sample's date, like a new round.
+    expect(screen.getByLabelText('改善策の提出期限')).toHaveValue('2026-10-13');
 
     fireEvent.change(screen.getByLabelText('ICT からの依頼'), { target: { value: '部署の改善策を記入して下さい' } });
     expect(JSON.parse(localStorage.getItem(KEY) ?? '')).toEqual({ hidden: true, request: REQUEST });
