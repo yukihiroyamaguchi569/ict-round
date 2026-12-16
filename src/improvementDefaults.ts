@@ -1,10 +1,9 @@
 import type { RoundData } from './types';
 import { setImprovementConfirm, setImprovementHidden, setImprovementRequest } from './roundData';
 
-// Section 4 settings this device starts new rounds with: whether the section is left out of
-// the report, the ICT's request, how many days after the round it is due and whether the report carries the
-// confirmation columns. Kept apart from the
-// round data; the due date itself is never kept.
+// Section 4 settings this device starts new rounds with: whether the section is left out of the report,
+// the ICT's request, how many days after the round it is due and whether the report carries the
+// confirmation columns. Kept apart from the round data; the due date itself is never kept.
 const IMPROVEMENT_DEFAULTS_KEY = 'icn-round:improvement-defaults';
 
 export interface ImprovementDefaults {
