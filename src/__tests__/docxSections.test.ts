@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { Document, Packer, type Paragraph, type Table } from 'docx';
 import {
-  buildCoverSection, buildChecklistSection, buildPhotoSection, buildEvaluationSection, buildImprovementSection, reportTitle,
+  buildCoverSection, buildChecklistSection, buildPhotoSection, buildEvaluationSection, buildImprovementSection, buildConfirmSection, reportTitle,
   type DocxColors,
 } from '../docx';
 import type { ChecklistCategory, Photo, RoundData } from '../types';
@@ -441,5 +441,31 @@ describe('buildImprovementSection', () => {
     const xml = await toXml(buildEvaluationSection('良好', CLR));
 
     expect(xml).not.toContain('<w:keepNext/>');
+  });
+});
+
+describe('buildConfirmSection', () => {
+  it('区切り線と見出しを表と同じページに置き、項目番号・部署改善案・入力者・確認者の見出し行と空の 5 行の表を出す', async () => {
+    const xml = await toXml(buildConfirmSection(CLR));
+
+    expect(bodyLayout(xml)).toEqual([
+      '[before=300 border-top(2)#0000A7]',
+      '[Heading2 before=200 after=160] | *5(26)#0000A1 | *  改善策および確認(26)#0000A4',
+      'TABLE',
+    ]);
+    expect(xml.match(/<w:keepNext\/>/g)?.length).toBe(6);
+    const layout = tableLayout(tables(xml)[0]);
+    expect(layout[0]).toEqual([
+      '1354 0000A2 / [center] | *項目番号(18)#0000A1',
+      '4964 0000A2 / [center] | *部署改善案(18)#0000A1',
+      '1354 0000A2 / [center] | *入力者(18)#0000A1',
+      '1354 0000A2 / [center] | *確認者(18)#0000A1',
+    ]);
+    expect(layout.slice(1)).toEqual(Array.from({ length: 5 }, () => ['1354 FFFFFF / []', '4964 FFFFFF / []', '1354 FFFFFF / []', '1354 FFFFFF / []']));
+    // The heading row repeats on each page; no row splits; each empty row is at least 1.5 cm high
+    expect(xml).toContain('<w:tblHeader/>');
+    expect(xml.match(/<w:cantSplit\/>/g)?.length).toBe(6);
+    expect(xml.match(/<w:trHeight w:val="850" w:hRule="atLeast"\/>/g)?.length).toBe(5);
+    expect(xml).toContain('<w:tblW w:type="dxa" w:w="9026"/>');
   });
 });

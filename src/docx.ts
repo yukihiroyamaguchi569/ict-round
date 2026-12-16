@@ -7,6 +7,7 @@ import type { RoundData, Photo, ChecklistCategory, Rating } from './types';
 import { findItemById } from './checklistData';
 import { formatDueDate } from './localDate';
 import { parseStartDate, reportHasConfirm } from './roundData';
+import { buildConfirmTable } from './docxConfirm';
 
 export const RATING_HEX: Record<string, string> = {
   A: '059669',
@@ -343,6 +344,11 @@ export function buildImprovementSection(clr: DocxColors, dueDate?: string, reque
   ];
 }
 
+/** 5. 改善策および確認: the table filled in by hand (docxConfirm), with its divider and heading kept with it */
+export function buildConfirmSection(clr: DocxColors): (Paragraph | Table)[] {
+  return [sectionDivider(clr, true), sectionHeading('5', '改善策および確認', clr, true), buildConfirmTable(clr)];
+}
+
 export async function buildDocxBlob(roundData: RoundData, categories: ChecklistCategory[], isSample = false): Promise<Blob> {
   const clr = getDocxColors();
   const children: (Paragraph | Table)[] = [
@@ -351,6 +357,7 @@ export async function buildDocxBlob(roundData: RoundData, categories: ChecklistC
     ...buildPhotoSection(roundData, categories, clr),
     ...buildEvaluationSection(roundData.overallEvaluation, clr),
     ...(roundData.improvementHidden ? [] : buildImprovementSection(clr, roundData.improvementDueDate, roundData.improvementRequest)),
+    ...(reportHasConfirm(roundData) ? buildConfirmSection(clr) : []),
   ];
   const doc = new Document({ sections: [{ children }] });
   return Packer.toBlob(doc);

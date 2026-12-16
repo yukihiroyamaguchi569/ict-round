@@ -133,7 +133,8 @@ src/
   photoAge.ts              photoAgeBucket: rounds a picked file's age (lastModified vs now) into the analytics bucket under_1m / 1m_10m / over_10m
   localDate.ts             Device-local YYYY-MM-DD date for report file names and share text; localDateAfterDays and daysUntilDate (counted on the calendar, not shifted by the device's zone); formatDueDate (YYYY-MM-DD to 12月26日, null when not a real date)
   whatsNew.ts              Picks unseen releases from public/updates/releases.json and persists the last seen version
-  docx.ts                  Builds the report .docx from per-section builders (cover, checklist table with the dated rating heading and blank confirm column when reportHasConfirm, photos, evaluation, improvement plan box), the report title (marked for the sample) and shared docx helpers
+  docx.ts                  Builds the report .docx from per-section builders (cover, checklist table with the dated rating heading and blank confirm column when reportHasConfirm, photos, evaluation, improvement plan box, section 5 when reportHasConfirm), the report title (marked for the sample) and shared docx helpers
+  docxConfirm.ts           Section 5 (改善策および確認) table of the report .docx: CONFIRM_TABLE_HEADINGS, CONFIRM_ROWS (shared with the preview) and buildConfirmTable (heading row repeated per page, 5 empty rows at least 1.5 cm high)
   roundExportDocx.ts       Embeds / extracts round data (RoundExport) in the report .docx through customXmlPart under its own namespace
   customXmlPart.ts         embedCustomXml / extractCustomXml: writes / reads a string as a customXml part of a .docx (itemProps, rels, content types, CDATA), told apart by namespace
   themes.ts                Theme definitions (warm / minimal / medical) and localStorage persistence
@@ -190,7 +191,7 @@ src/
     RoundDraftDialog.tsx   Dialog offering the unfinished round (title, continue / discard; not closed by Escape, buttons disabled while working)
     ReportPreview.tsx      Report screen shell: back button, export button and notices, preview; composes the parts below
     ReportExport.tsx       Share / Word export button, the build-failure / share-failure notices, and the feedback link shown after an export
-    ReportDocument.tsx     On-screen report preview: title, meta, checklist table (with the confirm column when reportHasConfirm), photos, evaluation
+    ReportDocument.tsx     On-screen report preview: title, meta, checklist table (with the confirm column when reportHasConfirm), photos, evaluation, section 4, section 5 when reportHasConfirm
   facility/                Facility settings page (facility.html) for the all-department round, in development (no entry from the start screen yet); settings are kept in localStorage
     facilitySettings.ts    Settings types, sheet names / headers, buildFacilitySettings: builds and validates settings from the four sheets' rows, collecting every error with sheet and Excel row
     storedFacilitySettings.ts  parseStoredSettings: shape check of settings read back from localStorage (null when malformed); its element parsers are shared with storedFacilityRound

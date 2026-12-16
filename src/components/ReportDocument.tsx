@@ -3,6 +3,7 @@ import type { RoundData, ChecklistCategory } from '../types';
 import { findItemById } from '../checklistData';
 import { RATING_HEX, reportTitle, improvementNote, roundDateLabel, CONFIRM_DATE_BLANK } from '../docx';
 import { reportHasConfirm } from '../roundData';
+import { CONFIRM_TABLE_HEADINGS, CONFIRM_ROWS } from '../docxConfirm';
 
 interface Props {
   roundData: RoundData;
@@ -121,6 +122,37 @@ function ReportImprovement({ roundData }: Pick<Props, 'roundData'>) {
   );
 }
 
+/** Column widths of the section 5 table on screen; wider than the .docx's 15 % for 項目番号 so each heading stays on one line at phone widths */
+const CONFIRM_PREVIEW_WIDTHS = ['w-[20%]', 'w-[48%]', 'w-[16%]', 'w-[16%]'];
+
+/** 5. 改善策および確認: the heading row and the empty rows written in by hand, as in the .docx */
+function ReportConfirm() {
+  return (
+    <div>
+      <h2 className="text-sm font-extrabold text-text mb-3 flex items-center gap-2">
+        <span className="w-6 h-6 rounded-lg bg-primary text-white text-xs font-extrabold flex items-center justify-center" style={{ boxShadow: 'var(--t-btn-glow)' }}>5</span>
+        改善策および確認
+      </h2>
+      <table className="w-full text-xs border-collapse table-fixed">
+        <thead>
+          <tr className="bg-white">
+            {CONFIRM_TABLE_HEADINGS.map((heading, i) => (
+              <th key={heading} className={`px-1 py-1.5 font-bold text-text-muted border border-line whitespace-nowrap ${CONFIRM_PREVIEW_WIDTHS[i]}`}>{heading}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: CONFIRM_ROWS }, (_, row) => (
+            <tr key={row} className="h-10">
+              {CONFIRM_TABLE_HEADINGS.map((heading) => <td key={heading} className="border border-line" />)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 /** 画面上の報告書プレビュー。並びは出力する .docx と同じ */
 export default function ReportDocument({ roundData, categories, isSample = false }: Props & { isSample?: boolean }) {
   const reportRef = useRef<HTMLDivElement>(null);
@@ -176,6 +208,9 @@ export default function ReportDocument({ roundData, categories, isSample = false
 
       {/* Section 4: Improvement plan the department writes in after export; left out when hidden */}
       {!roundData.improvementHidden && <ReportImprovement roundData={roundData} />}
+
+      {/* Section 5: Improvement and its confirmation, written in by hand; only with the confirmation columns */}
+      {reportHasConfirm(roundData) && <ReportConfirm />}
 
     </div>
   );

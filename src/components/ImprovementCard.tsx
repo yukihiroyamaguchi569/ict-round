@@ -76,7 +76,7 @@ function ConfirmRow({ id, roundData, edits }: { id: string } & Props) {
         />
         監査用の確認欄を付ける
       </label>
-      <p id={`${id}-note`} className="mt-2 text-sm text-text-muted">チェック表に「確認」の列が付きます</p>
+      <p id={`${id}-note`} className="mt-2 text-sm text-text-muted">チェック表に「確認」の列が、最後に「5 改善策および確認」の表が付きます</p>
     </div>
   );
 }
