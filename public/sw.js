@@ -12,6 +12,9 @@ const SHELL_URLS = [
   './sample/item-1.jpg',
   './sample/item-2.jpg',
   './sample/general-1.jpg',
+  // Sample of the audit confirmation columns, shown from the evaluation tab
+  './sample/confirm-columns.png',
+  './sample/confirm-table.png',
 ];
 
 // インストール: アプリシェルをprecache
