@@ -1,7 +1,8 @@
-import { useId } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import type { RoundData } from '../types';
 import { IMPROVEMENT_REQUESTS } from '../roundData';
 import { parseDueDays } from '../improvementDefaults';
+import ConfirmSampleDialog from './ConfirmSampleDialog';
 
 /** Edits of section 4 (部署担当者の改善策) of the round in progress */
 export interface ImprovementEdits {
@@ -62,21 +63,37 @@ function DueDaysRow({ id, edits }: { id: string; edits: ImprovementEdits }) {
   );
 }
 
-/** "監査用の確認欄を付ける": whether the report carries the blank columns for the audit's confirmation, with what it adds */
+/** "監査用の確認欄を付ける": whether the report carries the blank columns for the audit's confirmation, with what it adds and a sample of it */
 function ConfirmRow({ id, roundData, edits }: { id: string } & Props) {
+  const [sampleOpen, setSampleOpen] = useState(false);
+  const sampleButtonRef = useRef<HTMLButtonElement>(null);
+  const closeSample = useCallback(() => setSampleOpen(false), []);
   return (
     <div className="mt-4">
-      <label className="flex items-start gap-3 px-3 py-3 rounded-t border-2 border-line has-[:checked]:border-primary has-[:checked]:bg-primary-light cursor-pointer text-base text-text">
-        <input
-          type="checkbox"
-          checked={roundData.improvementConfirm === true}
-          onChange={(e) => edits.changeImprovementConfirm(e.target.checked)}
-          aria-describedby={`${id}-note`}
-          className="mt-0.5 w-5 h-5 accent-[var(--t-primary)] shrink-0"
-        />
-        監査用の確認欄を付ける
-      </label>
+      <div className="flex items-center gap-2 pr-2 rounded-t border-2 border-line has-[:checked]:border-primary has-[:checked]:bg-primary-light">
+        <label className="flex-1 flex items-start gap-3 pl-3 py-3 cursor-pointer text-base text-text">
+          <input
+            type="checkbox"
+            checked={roundData.improvementConfirm === true}
+            onChange={(e) => edits.changeImprovementConfirm(e.target.checked)}
+            aria-describedby={`${id}-note`}
+            className="mt-0.5 w-5 h-5 accent-[var(--t-primary)] shrink-0"
+          />
+          監査用の確認欄を付ける
+        </label>
+        {/* Outside the label, so pressing it does not toggle the checkbox */}
+        <button
+          ref={sampleButtonRef}
+          type="button"
+          aria-label="監査用の確認欄の見本を見る"
+          onClick={() => setSampleOpen(true)}
+          className="shrink-0 h-10 px-3 rounded-t border-2 border-line bg-surface text-sm font-bold text-primary"
+        >
+          見本
+        </button>
+      </div>
       <p id={`${id}-note`} className="mt-2 text-sm text-text-muted">チェック表に「確認」の列が、最後に「5 改善策および確認」の表が付きます</p>
+      {sampleOpen && <ConfirmSampleDialog triggerRef={sampleButtonRef} onClose={closeSample} />}
     </div>
   );
 }
