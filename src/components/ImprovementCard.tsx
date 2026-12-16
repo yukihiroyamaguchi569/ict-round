@@ -17,6 +17,13 @@ interface Props {
   edits: ImprovementEdits;
 }
 
+/** The requests to offer: the fixed ones, plus the round's own when it is not among them (an older wording), so the select shows what the report shows */
+function requestChoices(current?: string): string[] {
+  const choices: string[] = [...IMPROVEMENT_REQUESTS];
+  if (current && !choices.includes(current)) choices.push(current);
+  return choices;
+}
+
 /** Card on the evaluation tab: whether section 4 goes into the report, and its due date and the ICT's request while it does. */
 export default function ImprovementCard({ roundData, edits }: Props) {
   const id = useId();
@@ -59,7 +66,7 @@ export default function ImprovementCard({ roundData, edits }: Props) {
             className="w-full px-4 py-3 text-base rounded-t border-2 border-line bg-surface text-text focus:border-primary focus:outline-none"
           >
             <option value="">選ばない</option>
-            {IMPROVEMENT_REQUESTS.map((request) => (
+            {requestChoices(roundData.improvementRequest).map((request) => (
               <option key={request} value={request}>{request}</option>
             ))}
           </select>

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { trackEvent } from '../../analytics';
-import { readDraftRecord } from '../../roundDraftDb';
+import { readDraftRecord, writeDraft } from '../../roundDraftDb';
 import type { StoredDraft } from '../../roundDraft';
 import {
   ACTIVE_ID_KEY,
@@ -176,6 +176,21 @@ describe('App round draft: keeping and reopening', () => {
     const rounds = storedRounds();
     expect(rounds.map((r) => r.id)).toEqual(['saved-1']);
     expect(rounds[0].roundData.checklistResults[0].rating).toBe('C');
+  });
+});
+
+describe('App round draft: section 4 request', () => {
+  it('shows a restored request that is not among the choices as selected on the evaluation tab', async () => {
+    const { roundData } = savedRound();
+    await writeDraft({ checklistId: 'clinic', savedRoundId: null, roundData: { ...roundData, improvementRequest: '以前の文言の依頼です' } });
+    const view = renderApp();
+    await screen.findByRole('dialog', { name: '前回のラウンドが途中です' });
+
+    await clickInDialog(view.user, '続きを開く');
+    await roundScreenOpened();
+    await view.user.click(tab('総評'));
+    expect(screen.getByLabelText('ICT からの依頼')).toHaveValue('以前の文言の依頼です');
+    expect((await reportRound(view.user)).improvementRequest).toBe('以前の文言の依頼です');
   });
 });
 
