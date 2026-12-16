@@ -11,21 +11,17 @@ const SAMPLES = [
   {
     src: 'sample/confirm-columns.png',
     caption: 'チェック表に「確認」の列',
-    alt: 'チェック表の右端の見本。評価の列の見出しにラウンドの日付が入り、その右に見出しが「月 日」と「確認」の、空欄の列が付いている',
-    // Narrow enough to read at phone widths
-    width: 'w-full max-w-[365px]',
+    alt: '「1 チェックリスト」の表の見本。列はジャンル・チェック項目・評価・確認の 4 つ。評価の列の見出しにはラウンドの日付が入り、右端の「確認」の列は見出しが「月 日」と「確認」で、中は空欄',
   },
   {
     src: 'sample/confirm-table.png',
     caption: '最後に「5 改善策および確認」の表',
     alt: '「5 改善策および確認」の表の見本。見出しは項目番号・部署改善案・入力者・確認者で、その下は書き込むための空の行',
-    // Kept wide so its text stays readable; scrolls sideways on phones
-    width: 'w-[600px] max-w-none',
   },
 ];
 
 /**
- * What "監査用の確認欄を付ける" adds to the report, as pictures cut from a report. Rendered into document.body
+ * What "監査用の確認欄を付ける" adds to the report, as pictures cut from the report preview at phone width. Rendered into document.body
  * and the rest of the page made inert while it is open; Escape or the close button closes it.
  */
 export default function ConfirmSampleDialog({ triggerRef, onClose }: Props) {
@@ -60,16 +56,15 @@ export default function ConfirmSampleDialog({ triggerRef, onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="confirm-sample-title"
-        className="bg-surface w-full max-w-2xl rounded-t-2xl sm:rounded-2xl shadow-2xl p-5 space-y-4 flex flex-col max-h-[90dvh] focus:outline-none"
+        className="bg-surface w-full max-w-md rounded-t-2xl sm:rounded-2xl shadow-2xl p-5 space-y-4 flex flex-col max-h-[90dvh] focus:outline-none"
       >
         <h2 id="confirm-sample-title" className="text-base font-bold text-text">監査用の確認欄の見本</h2>
         <div tabIndex={0} className="flex-1 min-h-0 overflow-y-auto space-y-5">
-          {SAMPLES.map(({ src, caption, alt, width }) => (
+          {SAMPLES.map(({ src, caption, alt }) => (
             <figure key={src} className="space-y-2">
               <figcaption className="text-sm font-bold text-text">{caption}</figcaption>
-              <div className="overflow-x-auto">
-                <img src={`${import.meta.env.BASE_URL}${src}`} alt={alt} className={`${width} h-auto border border-line`} />
-              </div>
+              {/* The whole width of the dialog, so both tables show to their right edge */}
+              <img src={`${import.meta.env.BASE_URL}${src}`} alt={alt} className="w-full h-auto border border-line" />
             </figure>
           ))}
         </div>

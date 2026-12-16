@@ -259,7 +259,7 @@ scripts/check-production-build.mjs  CI check that a build without VITE_FACILITY_
 public/
   _headers                 Cloudflare Pages response headers (X-Robots-Tag: noindex on the preview); GitHub Pages ignores it
   sw.js                    Service Worker (offline support; precaches the sample photos and the confirmation samples)
-  sample/                  Photos of the sample round (item-1 / item-2 linked to checklist items, general-1 general); confirm-columns / confirm-table: sample pictures of the audit confirmation columns cut from a report
+  sample/                  Photos of the sample round (item-1 / item-2 linked to checklist items, general-1 general); confirm-columns / confirm-table: sample pictures of the audit confirmation columns cut from the report preview at phone width
   manifest.json            PWA manifest
   about/                   Public landing page
   updates/                 Update history page; releases.json is its data
