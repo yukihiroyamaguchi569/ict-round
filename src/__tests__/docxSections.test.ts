@@ -389,6 +389,18 @@ describe('buildImprovementSection', () => {
     expect(allTexts(xml)).toContain('（改善策を記載し、　　月　　日までに ICT へ提出）');
   });
 
+  it('ICT からの依頼を、注記の下・枠の上に太字の段落で、枠から離さずに出す', async () => {
+    const xml = await toXml(buildImprovementSection(CLR, undefined, '次回ラウンドまでに改善してください'));
+
+    expect(bodyLayout(xml).slice(2)).toEqual([
+      '[after=80] | （改善策を記載し、　　月　　日までに ICT へ提出）(22)#0000A4',
+      '[after=80] | *次回ラウンドまでに改善してください(22)#0000A4',
+      'TABLE',
+    ]);
+    const requestParagraph = [...xml.matchAll(/<w:p(?:\s[^>]*)?>(.*?)<\/w:p>/g)].map(([, p]) => p).find((p) => p.includes('次回ラウンド'));
+    expect(requestParagraph).toContain('<w:keepNext/>');
+  });
+
   it('1〜3 の節の区切り線と見出しには keepNext を付けない', async () => {
     const xml = await toXml(buildEvaluationSection('良好', CLR));
 

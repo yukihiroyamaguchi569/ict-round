@@ -348,6 +348,18 @@ describe('ReportPreview without section 4', () => {
   });
 });
 
+describe('ReportPreview ICT request', () => {
+  it('shows the chosen request between the note and the box', async () => {
+    renderPreview(false, { ...roundData, improvementRequest: '早急に改善が必要です。ICTが介入します。' });
+
+    const request = screen.getByText('早急に改善が必要です。ICTが介入します。');
+    const note = screen.getByText(/ICT へ提出/);
+    expect(note.compareDocumentPosition(request) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(request).toHaveClass('font-bold');
+    await waitFor(() => expect(buildDocxBlob).toHaveBeenCalled());
+  });
+});
+
 describe('ReportPreview marking this device as having used rounds', () => {
   const ROUND_USED_KEY = 'icn-round:round-used';
 

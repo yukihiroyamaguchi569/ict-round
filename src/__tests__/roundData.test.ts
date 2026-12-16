@@ -11,6 +11,7 @@ import {
   setInspectorName,
   setImprovementDueDate,
   setImprovementHidden,
+  setImprovementRequest,
   savedRoundTitle,
   buildSavedRound,
   buildPhoto,
@@ -233,6 +234,17 @@ describe('setImprovementHidden', () => {
   it('提出期限は隠しても残す', () => {
     const hidden = setImprovementHidden(setImprovementDueDate(round(), '2026-12-26'), true);
     expect(hidden.improvementDueDate).toBe('2026-12-26');
+  });
+});
+
+describe('setImprovementRequest', () => {
+  it('選んだ文を持ち、「選ばない」で項目ごと消えて開いたときと同じ JSON に戻る', () => {
+    const chosen = setImprovementRequest(round(), '早急に改善が必要です。ICTが介入します。');
+    expect(chosen.improvementRequest).toBe('早急に改善が必要です。ICTが介入します。');
+
+    const cleared = setImprovementRequest(chosen, '');
+    expect('improvementRequest' in cleared).toBe(false);
+    expect(JSON.stringify(cleared)).toBe(JSON.stringify(round()));
   });
 });
 

@@ -123,6 +123,16 @@ describe('parseStoredDraft', () => {
     }
   });
 
+  it('keeps a string improvementRequest and drops other values alone', () => {
+    const record = stored();
+    record.roundData.improvementRequest = '部署の改善策を記入して下さい';
+    expect(parseStoredDraft(record)?.roundData.improvementRequest).toBe('部署の改善策を記入して下さい');
+
+    const broken: StoredDraft = structuredClone(stored());
+    Object.assign(broken.roundData, { improvementRequest: 3 });
+    expect(parseStoredDraft(broken)).toEqual(stored());
+  });
+
   it('accepts every rating', () => {
     for (const rating of ['A', 'B', 'C', null] as const) {
       const record = stored();

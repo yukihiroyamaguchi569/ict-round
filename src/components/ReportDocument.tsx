@@ -86,7 +86,7 @@ function ReportPhotos({ roundData, categories, totalPhotos }: Props & { totalPho
   );
 }
 
-/** 4. 部署担当者の改善策: the note and the empty box the department writes in */
+/** 4. 部署担当者の改善策: the note, the ICT's request when chosen, and the empty box the department writes in */
 function ReportImprovement({ roundData }: Pick<Props, 'roundData'>) {
   return (
     <div>
@@ -95,6 +95,7 @@ function ReportImprovement({ roundData }: Pick<Props, 'roundData'>) {
         部署担当者の改善策
       </h2>
       <p className="text-sm text-text px-1 mb-2">{improvementNote(roundData.improvementDueDate)}</p>
+      {roundData.improvementRequest && <p className="text-sm font-bold text-text px-1 mb-2">{roundData.improvementRequest}</p>}
       <div className="h-24 border border-line rounded-t" aria-hidden="true" />
     </div>
   );
