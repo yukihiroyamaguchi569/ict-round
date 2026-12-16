@@ -21,6 +21,7 @@ import {
 import { buildSampleRound, type SamplePhotoImages } from './sampleRound';
 import { trackEvent } from './analytics';
 import { markRoundsUsed } from './roundUsage';
+import { readImprovementDefaults, rememberImprovementDefault, withImprovementDefaults } from './improvementDefaults';
 import type { RoundDraft } from './roundDraft';
 
 /** Input updates of the round's checklist ratings, photos, evaluation and improvement due date. */
@@ -33,8 +34,20 @@ function roundEdits(setRoundData: Dispatch<SetStateAction<RoundData>>) {
     deleteGeneralPhoto: (photoId: string) => setRoundData((prev) => deleteGeneralPhoto(prev, photoId)),
     changeEvaluation: (text: string) => setRoundData((prev) => setEvaluation(prev, text)),
     changeImprovementDueDate: (date: string) => setRoundData((prev) => setImprovementDueDate(prev, date)),
-    changeImprovementHidden: (hidden: boolean) => setRoundData((prev) => setImprovementHidden(prev, hidden)),
-    changeImprovementRequest: (request: string) => setRoundData((prev) => setImprovementRequest(prev, request)),
+  };
+}
+
+/** Updates of whether section 4 is left out and of the ICT's request; also remembered for the next round when remember is set. */
+function improvementSettingEdits(setRoundData: Dispatch<SetStateAction<RoundData>>, remember: boolean) {
+  return {
+    changeImprovementHidden: (hidden: boolean) => {
+      setRoundData((prev) => setImprovementHidden(prev, hidden));
+      if (remember) rememberImprovementDefault({ hidden });
+    },
+    changeImprovementRequest: (request: string) => {
+      setRoundData((prev) => setImprovementRequest(prev, request));
+      if (remember) rememberImprovementDefault({ request });
+    },
   };
 }
 
@@ -83,7 +96,8 @@ export function useRound() {
     /** Changed since opened or last saved; a cheap check for every render, unlike hasUnsavedChanges. */
     isDirty: roundData !== cleanData,
     start: (checklist: SavedChecklist, name: string, wardName: string) => {
-      open(createRound(checklist, name, wardName, formatStartTime(new Date())), null);
+      const round = createRound(checklist, name, wardName, formatStartTime(new Date()));
+      open(withImprovementDefaults(round, readImprovementDefaults()), null);
       setCarriedInspectorName(name);
       trackEvent('round_start', { sample: false });
     },
@@ -117,6 +131,7 @@ export function useRound() {
     },
     hasUnsavedChanges: () => !isSample && hasUnsavedChanges(roundData, savedSnapshotRef.current),
     ...roundEdits(setRoundData),
+    ...improvementSettingEdits(setRoundData, !isSample),
     changeInspector: (name: string) => {
       setRoundData((prev) => setInspectorName(prev, name));
       if (!isSample) setCarriedInspectorName(name);
