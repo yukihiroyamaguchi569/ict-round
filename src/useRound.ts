@@ -79,7 +79,7 @@ export function useRound() {
     savedSnapshotRef.current = snapshotRound(data);
     setSavedRoundId(id);
     setIsSample(sample);
-    resetDueDays(sample);
+    resetDueDays(data);
   };
 
   return {

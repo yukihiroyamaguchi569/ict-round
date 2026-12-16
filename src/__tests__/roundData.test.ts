@@ -220,6 +220,13 @@ describe('setImprovementDueDate', () => {
   it('日付の無いラウンドを空にしても項目は増えない', () => {
     expect('improvementDueDate' in setImprovementDueDate(round(), '')).toBe(false);
   });
+
+  it('同じ日付なら元のラウンドをそのまま返す（変更にしない）', () => {
+    const withDate = setImprovementDueDate(round(), '2026-12-26');
+    expect(setImprovementDueDate(withDate, '2026-12-26')).toBe(withDate);
+    const without = round();
+    expect(setImprovementDueDate(without, '')).toBe(without);
+  });
 });
 
 describe('setImprovementHidden', () => {

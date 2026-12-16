@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
+import { readDraftRecord, writeDraft } from '../../roundDraftDb';
 import {
   ROUNDS_KEY,
   type User,
@@ -122,6 +123,56 @@ describe('App improvement due days', () => {
 
     // savedRound() was held on 2026/10/01
     expect(dueDate()).toHaveValue('2026-10-04');
+  });
+
+  it('pressing the button already pressed is no change: no draft is kept', async () => {
+    const { user } = renderApp();
+    await startRound(user);
+    await user.click(tab('総評'));
+    await user.click(screen.getByRole('button', { name: '7日後' }));
+    // Longer than the draft's write interval
+    await new Promise((resolve) => setTimeout(resolve, 800));
+
+    const draft = await readDraftRecord();
+    expect(draft.ok && draft.value).toBeNull();
+  });
+
+  it('fills the field from a saved round\'s own due date, not the remembered days', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ dueDays: null }));
+    // savedRound() was held on 2026/10/01
+    const withDue = savedRound({ id: 'due' });
+    withDue.roundData = { ...withDue.roundData, improvementDueDate: '2026-10-15' };
+    localStorage.setItem(ROUNDS_KEY, JSON.stringify([withDue]));
+    const { user } = renderApp();
+    await user.click(screen.getByRole('button', { name: /保存済みラウンドを開く/ }));
+    await user.click(screen.getByRole('button', { name: '開く' }));
+    await user.click(tab('総評'));
+
+    expect(daysField()).toHaveValue('14');
+  });
+
+  it('leaves the field empty for a saved round without a due date, whatever is remembered', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ dueDays: 3 }));
+    localStorage.setItem(ROUNDS_KEY, JSON.stringify([savedRound()]));
+    const { user } = renderApp();
+    await user.click(screen.getByRole('button', { name: /保存済みラウンドを開く/ }));
+    await user.click(screen.getByRole('button', { name: '開く' }));
+    await user.click(tab('総評'));
+
+    expect(daysField()).toHaveValue('');
+  });
+
+  it('fills the field from a restored draft\'s own due date', async () => {
+    const roundData = { ...savedRound().roundData, improvementDueDate: '2026-10-04' };
+    await writeDraft({ checklistId: 'clinic', savedRoundId: null, roundData });
+    const { user } = renderApp();
+    const dialog = await screen.findByRole('dialog', { name: '前回のラウンドが途中です' });
+    await user.click(within(dialog).getByRole('button', { name: '続きを開く' }));
+    await screen.findByRole('button', { name: 'レポート' }, { timeout: 2000 });
+    await user.click(tab('総評'));
+
+    expect(daysField()).toHaveValue('3');
+    expect(screen.getByRole('button', { name: '3日後' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('neither uses nor remembers the days on the sample', async () => {

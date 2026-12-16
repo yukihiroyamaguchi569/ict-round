@@ -1,11 +1,14 @@
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import type { RoundData } from './types';
 import { parseStartDate, setImprovementDueDate, setImprovementHidden, setImprovementRequest } from './roundData';
-import { localDateAfterDays } from './localDate';
-import { DEFAULT_DUE_DAYS, parseDueDays, readImprovementDefaults, rememberImprovementDefault } from './improvementDefaults';
+import { daysUntilDate, localDateAfterDays } from './localDate';
+import { DEFAULT_DUE_DAYS, parseDueDays, rememberImprovementDefault } from './improvementDefaults';
 
-function daysText(days: number | null): string {
-  return days === null ? '' : String(days);
+/** The days field for an opened round: its due date's days after its own date when 1-365, else blank. */
+export function dueDaysTextFor(round: RoundData): string {
+  const start = parseStartDate(round.startTime);
+  const days = start && daysUntilDate(start, round.improvementDueDate);
+  return days && parseDueDays(String(days)) === days ? String(days) : '';
 }
 
 /** The round's due date `days` after the round's own date (today when it cannot be read); none when days is null. */
@@ -32,8 +35,8 @@ export function useImprovementSettings(setRoundData: Dispatch<SetStateAction<Rou
       if (remember) rememberImprovementDefault({ request });
     },
     dueDaysText: text,
-    /** Shows the remembered days for an opened round, or the default for the sample. */
-    resetDueDays: (sample: boolean) => setText(sample ? String(DEFAULT_DUE_DAYS) : daysText(readImprovementDefaults().dueDays)),
+    /** Fills the field from the opened round's own due date. */
+    resetDueDays: (round: RoundData) => setText(dueDaysTextFor(round)),
     changeImprovementDueDays: (next: string) => {
       setText(next);
       const days = parseDueDays(next);

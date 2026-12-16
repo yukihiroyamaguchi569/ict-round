@@ -102,6 +102,8 @@ export function setEvaluation(round: RoundData, overallEvaluation: string): Roun
 
 /** An empty date removes the field, so clearing it brings the round back to how it was opened. */
 export function setImprovementDueDate(round: RoundData, date: string): RoundData {
+  // The same date is no change, so the round stays the very object it was.
+  if ((round.improvementDueDate ?? '') === date) return round;
   const next: RoundData = { ...round, improvementDueDate: date };
   if (!date) delete next.improvementDueDate;
   return next;
