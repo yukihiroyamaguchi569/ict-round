@@ -31,6 +31,8 @@ export function useImprovementSettings(roundData: RoundData, setRoundData: Dispa
   const [text, setText] = useState(String(DEFAULT_DUE_DAYS));
   // Items already recorded for the round opened last
   const recordedRef = useRef(new Set<SettingItem>());
+  // The days the field last accepted (null: blank), compared instead of the field's text
+  const acceptedDaysRef = useRef<number | null>(DEFAULT_DUE_DAYS);
   const remember = !isSample;
   // Called from the event handlers, never inside a state updater, so StrictMode cannot send it twice
   const record = (item: SettingItem, changed: boolean) => {
@@ -56,7 +58,9 @@ export function useImprovementSettings(roundData: RoundData, setRoundData: Dispa
     dueDaysText: text,
     /** For a newly opened round: fills the field from its own due date, and lets each item be recorded again. */
     resetDueDays: (round: RoundData) => {
-      setText(dueDaysTextFor(round));
+      const opened = dueDaysTextFor(round);
+      setText(opened);
+      acceptedDaysRef.current = parseDueDays(opened) ?? null;
       recordedRef.current = new Set();
     },
     changeImprovementDueDays: (next: string) => {
@@ -64,7 +68,10 @@ export function useImprovementSettings(roundData: RoundData, setRoundData: Dispa
       const days = parseDueDays(next);
       if (days === undefined) return;
       const now = new Date();
-      record('due_days', (roundData.improvementDueDate ?? '') !== dueDateFor(roundData, days, now));
+      // A change of the date, or of the days remembered even where the date stays the same
+      const dateChanged = (roundData.improvementDueDate ?? '') !== dueDateFor(roundData, days, now);
+      record('due_days', dateChanged || days !== acceptedDaysRef.current);
+      acceptedDaysRef.current = days;
       setRoundData((prev) => setImprovementDueDate(prev, dueDateFor(prev, days, now)));
       if (remember) rememberImprovementDefault({ dueDays: days });
     },

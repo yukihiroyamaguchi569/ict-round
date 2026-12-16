@@ -87,6 +87,24 @@ describe('App improvement_setting_change', () => {
     expect(sent()).toEqual([{ item: 'due_days', sample: false }]);
   });
 
+  it('records due_days when only the days change, the date having been set to that day already', async () => {
+    const { user } = renderApp();
+    await openEvaluation(user);
+    fireEvent.change(screen.getByLabelText('改善策の提出期限'), { target: { value: '2026-10-09' } });
+    await user.click(screen.getByRole('button', { name: '3日後' }));
+
+    expect(sent()).toEqual([{ item: 'due_date', sample: false }, { item: 'due_days', sample: false }]);
+  });
+
+  it('does not record typing the same days again after text that is not accepted', async () => {
+    const { user } = renderApp();
+    await openEvaluation(user);
+    fireEvent.change(daysField(), { target: { value: '366' } });
+    fireEvent.change(daysField(), { target: { value: '7' } });
+
+    expect(sent()).toEqual([]);
+  });
+
   it.each(['0', '366', '2.5', 'あ'])('does not record days that are not accepted (%s)', async (text) => {
     const { user } = renderApp();
     await openEvaluation(user);
