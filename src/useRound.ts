@@ -23,7 +23,7 @@ import { readImprovementDefaults, withImprovementDefaults } from './improvementD
 import { dueDateFor, useImprovementSettings } from './useImprovementSettings';
 import type { RoundDraft } from './roundDraft';
 
-/** Input updates of the round's checklist ratings, photos, evaluation and improvement due date. */
+/** Input updates of the round's checklist ratings, photos and evaluation. */
 function roundEdits(setRoundData: Dispatch<SetStateAction<RoundData>>) {
   return {
     changeRating: (itemId: string, rating: Rating) => setRoundData((prev) => setRating(prev, itemId, rating)),
@@ -32,7 +32,6 @@ function roundEdits(setRoundData: Dispatch<SetStateAction<RoundData>>) {
       setRoundData((prev) => deleteItemPhoto(prev, itemId, photoId)),
     deleteGeneralPhoto: (photoId: string) => setRoundData((prev) => deleteGeneralPhoto(prev, photoId)),
     changeEvaluation: (text: string) => setRoundData((prev) => setEvaluation(prev, text)),
-    changeImprovementDueDate: (date: string) => setRoundData((prev) => setImprovementDueDate(prev, date)),
   };
 }
 
@@ -71,7 +70,7 @@ export function useRound() {
   // The round data as opened or last saved; the round updates always return a new object, so a
   // different reference means a change since. null: changed since (a restored draft).
   const [cleanData, setCleanData] = useState<RoundData | null>(EMPTY_ROUND);
-  const { resetDueDays, ...improvementSettings } = useImprovementSettings(setRoundData, isSample);
+  const { resetDueDays, ...improvementSettings } = useImprovementSettings(roundData, setRoundData, isSample);
 
   const open = (data: RoundData, id: string | null, sample = false) => {
     setRoundData(data);

@@ -1,8 +1,12 @@
-import { useState, type Dispatch, type SetStateAction } from 'react';
+import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { RoundData } from './types';
 import { parseStartDate, setImprovementDueDate, setImprovementHidden, setImprovementRequest } from './roundData';
 import { daysUntilDate, localDateAfterDays } from './localDate';
 import { DEFAULT_DUE_DAYS, parseDueDays, rememberImprovementDefault } from './improvementDefaults';
+import { trackEvent } from './analytics';
+
+/** Which control of the section 4 card was changed; the value chosen is never sent */
+type SettingItem = 'include' | 'due_days' | 'due_date' | 'ict_request';
 
 /** The days field for an opened round: its due date's days after its own date when 1-365, else blank. */
 export function dueDaysTextFor(round: RoundData): string {
@@ -18,30 +22,50 @@ export function dueDateFor(round: RoundData, days: number | null, today: Date): 
 }
 
 /**
- * Section 4 settings of the round in progress that this device also remembers for the next round, except on
- * the sample: whether it is left out, the ICT's request, and the "[ n ] 日後" field, whose change sets this
- * round's due date. Text the field does not accept changes nothing else.
+ * The edits of the section 4 card of the round in progress: whether it is left out, the ICT's request and the
+ * "[ n ] 日後" field (which sets this round's due date) are also remembered for the next round, except on the
+ * sample; the due date itself is not. Text the field does not accept changes nothing else.
+ * A change the user makes records improvement_setting_change with the item only, once per item and opened round.
  */
-export function useImprovementSettings(setRoundData: Dispatch<SetStateAction<RoundData>>, isSample: boolean) {
+export function useImprovementSettings(roundData: RoundData, setRoundData: Dispatch<SetStateAction<RoundData>>, isSample: boolean) {
   const [text, setText] = useState(String(DEFAULT_DUE_DAYS));
+  // Items already recorded for the round opened last
+  const recordedRef = useRef(new Set<SettingItem>());
   const remember = !isSample;
+  // Called from the event handlers, never inside a state updater, so StrictMode cannot send it twice
+  const record = (item: SettingItem, changed: boolean) => {
+    if (!changed || recordedRef.current.has(item)) return;
+    recordedRef.current.add(item);
+    trackEvent('improvement_setting_change', { item, sample: isSample });
+  };
   return {
     changeImprovementHidden: (hidden: boolean) => {
+      record('include', (roundData.improvementHidden === true) !== hidden);
       setRoundData((prev) => setImprovementHidden(prev, hidden));
       if (remember) rememberImprovementDefault({ hidden });
     },
     changeImprovementRequest: (request: string) => {
+      record('ict_request', (roundData.improvementRequest ?? '') !== request);
       setRoundData((prev) => setImprovementRequest(prev, request));
       if (remember) rememberImprovementDefault({ request });
     },
+    changeImprovementDueDate: (date: string) => {
+      record('due_date', (roundData.improvementDueDate ?? '') !== date);
+      setRoundData((prev) => setImprovementDueDate(prev, date));
+    },
     dueDaysText: text,
-    /** Fills the field from the opened round's own due date. */
-    resetDueDays: (round: RoundData) => setText(dueDaysTextFor(round)),
+    /** For a newly opened round: fills the field from its own due date, and lets each item be recorded again. */
+    resetDueDays: (round: RoundData) => {
+      setText(dueDaysTextFor(round));
+      recordedRef.current = new Set();
+    },
     changeImprovementDueDays: (next: string) => {
       setText(next);
       const days = parseDueDays(next);
       if (days === undefined) return;
-      setRoundData((prev) => setImprovementDueDate(prev, dueDateFor(prev, days, new Date())));
+      const now = new Date();
+      record('due_days', (roundData.improvementDueDate ?? '') !== dueDateFor(roundData, days, now));
+      setRoundData((prev) => setImprovementDueDate(prev, dueDateFor(prev, days, now)));
       if (remember) rememberImprovementDefault({ dueDays: days });
     },
   };
