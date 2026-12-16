@@ -11,6 +11,8 @@ export interface ImprovementEdits {
   changeImprovementHidden: (hidden: boolean) => void;
   /** '' when none is chosen */
   changeImprovementRequest: (request: string) => void;
+  /** The report carries the confirmation columns (true) or not (false) */
+  changeImprovementConfirm: (confirm: boolean) => void;
   /** Text of the "[ n ] 日後" field */
   dueDaysText: string;
   /** Sets the due date that many days after the round when accepted (1-365, or blank for none) */
@@ -60,7 +62,26 @@ function DueDaysRow({ id, edits }: { id: string; edits: ImprovementEdits }) {
   );
 }
 
-/** Card on the evaluation tab: whether section 4 goes into the report, and its due date and the ICT's request while it does. */
+/** "監査用の確認欄を付ける": whether the report carries the blank columns for the audit's confirmation, with what it adds */
+function ConfirmRow({ id, roundData, edits }: { id: string } & Props) {
+  return (
+    <div className="mt-4">
+      <label className="flex items-start gap-3 px-3 py-3 rounded-t border-2 border-line has-[:checked]:border-primary has-[:checked]:bg-primary-light cursor-pointer text-base text-text">
+        <input
+          type="checkbox"
+          checked={roundData.improvementConfirm === true}
+          onChange={(e) => edits.changeImprovementConfirm(e.target.checked)}
+          aria-describedby={`${id}-note`}
+          className="mt-0.5 w-5 h-5 accent-[var(--t-primary)] shrink-0"
+        />
+        監査用の確認欄を付ける
+      </label>
+      <p id={`${id}-note`} className="mt-2 text-sm text-text-muted">チェック表に「確認」の列が付きます</p>
+    </div>
+  );
+}
+
+/** Card on the evaluation tab: whether section 4 goes into the report, and its due date, the ICT's request and the confirmation columns while it does. */
 export default function ImprovementCard({ roundData, edits }: Props) {
   const id = useId();
   const hidden = roundData.improvementHidden === true;
@@ -106,6 +127,7 @@ export default function ImprovementCard({ roundData, edits }: Props) {
           </select>
         </div>
       )}
+      {!hidden && <ConfirmRow id={`${id}-confirm`} roundData={roundData} edits={edits} />}
     </section>
   );
 }

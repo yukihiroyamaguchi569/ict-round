@@ -75,16 +75,18 @@ function parseRoundTexts(value: Record<string, unknown>): RoundTexts | null {
   return texts;
 }
 
-type ImprovementFields = Pick<RoundData, 'improvementDueDate' | 'improvementHidden' | 'improvementRequest'>;
+type ImprovementFields = Pick<RoundData, 'improvementDueDate' | 'improvementHidden' | 'improvementRequest' | 'improvementConfirm'>;
 
 /** Section 4 fields; a value of the wrong type is dropped alone and the rest of the draft is kept. */
 function parseImprovement(value: Record<string, unknown>): ImprovementFields {
-  const { improvementDueDate, improvementHidden, improvementRequest } = value;
+  const { improvementDueDate, improvementHidden, improvementRequest, improvementConfirm } = value;
   const fields: ImprovementFields = {};
   if (typeof improvementDueDate === 'string') fields.improvementDueDate = improvementDueDate;
   // Only true is kept; any other value means the section is included.
   if (improvementHidden === true) fields.improvementHidden = true;
   if (typeof improvementRequest === 'string') fields.improvementRequest = improvementRequest;
+  // Only true is kept; any other value means no confirmation columns.
+  if (improvementConfirm === true) fields.improvementConfirm = true;
   return fields;
 }
 

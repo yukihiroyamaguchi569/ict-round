@@ -1,12 +1,12 @@
 import { useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { RoundData } from './types';
-import { parseStartDate, setImprovementDueDate, setImprovementHidden, setImprovementRequest } from './roundData';
+import { parseStartDate, setImprovementConfirm, setImprovementDueDate, setImprovementHidden, setImprovementRequest } from './roundData';
 import { daysUntilDate, localDateAfterDays } from './localDate';
 import { DEFAULT_DUE_DAYS, parseDueDays, rememberImprovementDefault } from './improvementDefaults';
 import { trackEvent } from './analytics';
 
 /** Which control of the section 4 card was changed; the value chosen is never sent */
-type SettingItem = 'include' | 'due_days' | 'due_date' | 'ict_request';
+type SettingItem = 'include' | 'due_days' | 'due_date' | 'ict_request' | 'confirm';
 
 /** The days field for an opened round: its due date's days after its own date when 1-365, else blank. */
 export function dueDaysTextFor(round: RoundData): string {
@@ -22,8 +22,8 @@ export function dueDateFor(round: RoundData, days: number | null, today: Date): 
 }
 
 /**
- * The edits of the section 4 card of the round in progress: whether it is left out, the ICT's request and the
- * "[ n ] 日後" field (which sets this round's due date) are also remembered for the next round, except on the
+ * The edits of the section 4 card of the round in progress: whether it is left out, the ICT's request, the
+ * confirmation columns and the "[ n ] 日後" field (which sets this round's due date) are also remembered for the next round, except on the
  * sample; the due date itself is not. Text the field does not accept changes nothing else.
  * A change the user makes records improvement_setting_change with the item only, once per item and opened round.
  */
@@ -50,6 +50,11 @@ export function useImprovementSettings(roundData: RoundData, setRoundData: Dispa
       record('ict_request', (roundData.improvementRequest ?? '') !== request);
       setRoundData((prev) => setImprovementRequest(prev, request));
       if (remember) rememberImprovementDefault({ request });
+    },
+    changeImprovementConfirm: (confirm: boolean) => {
+      record('confirm', (roundData.improvementConfirm === true) !== confirm);
+      setRoundData((prev) => setImprovementConfirm(prev, confirm));
+      if (remember) rememberImprovementDefault({ confirm });
     },
     changeImprovementDueDate: (date: string) => {
       record('due_date', (roundData.improvementDueDate ?? '') !== date);

@@ -16,7 +16,7 @@ function round(overrides: Partial<RoundData> = {}): RoundData {
 }
 
 function renderCard(roundData: RoundData) {
-  const edits = { changeImprovementDueDate: vi.fn(), changeImprovementHidden: vi.fn(), changeImprovementRequest: vi.fn(), dueDaysText: '7', changeImprovementDueDays: vi.fn() };
+  const edits = { changeImprovementDueDate: vi.fn(), changeImprovementHidden: vi.fn(), changeImprovementRequest: vi.fn(), changeImprovementConfirm: vi.fn(), dueDaysText: '7', changeImprovementDueDays: vi.fn() };
   return render(<ImprovementCard roundData={roundData} edits={edits} />);
 }
 
@@ -38,7 +38,7 @@ describe('ImprovementCard ICT request', () => {
     const { rerender } = renderCard(round({ improvementRequest: '次回ラウンドまでに改善してください' }));
     expect(requestOptions()).toEqual(CHOICES);
 
-    const edits = { changeImprovementDueDate: vi.fn(), changeImprovementHidden: vi.fn(), changeImprovementRequest: vi.fn(), dueDaysText: '7', changeImprovementDueDays: vi.fn() };
+    const edits = { changeImprovementDueDate: vi.fn(), changeImprovementHidden: vi.fn(), changeImprovementRequest: vi.fn(), changeImprovementConfirm: vi.fn(), dueDaysText: '7', changeImprovementDueDays: vi.fn() };
     rerender(<ImprovementCard roundData={round()} edits={edits} />);
     expect(requestOptions()).toEqual(CHOICES);
   });

@@ -6,6 +6,7 @@ import {
 import type { RoundData, Photo, ChecklistCategory, Rating } from './types';
 import { findItemById } from './checklistData';
 import { formatDueDate } from './localDate';
+import { parseStartDate, reportHasConfirm } from './roundData';
 
 export const RATING_HEX: Record<string, string> = {
   A: '059669',
@@ -197,13 +198,27 @@ export function buildCoverSection(roundData: RoundData, clr: DocxColors, isSampl
 
 /** チェックリスト表の列幅（ジャンル・チェック項目・評価） */
 const CHECKLIST_COL_WIDTHS = [1300, 7126, 600];
+/** With the confirm column (ジャンル・チェック項目・評価・確認); the two rating columns fit "12月17日" in 8 pt */
+const CHECKLIST_CONFIRM_COL_WIDTHS = [1300, 5726, 1000, 1000];
 
-function checklistHeaderCell(text: string, width: number, clr: DocxColors, center = false): TableCell {
+/** The round's date as "12月17日" for the rating column's heading; null when its start time cannot be read */
+export function roundDateLabel(startTime: string): string | null {
+  const date = parseStartDate(startTime);
+  return date ? `${date.getMonth() + 1}月${date.getDate()}日` : null;
+}
+
+/** Blank month and day the ICT writes the confirmation date in */
+export const CONFIRM_DATE_BLANK = '　月　日';
+
+/** center: centred; dateLine: a date line above the heading, for the two rating columns */
+function checklistHeaderCell(text: string, width: number, clr: DocxColors, { center = false, dateLine }: { center?: boolean; dateLine?: string } = {}): TableCell {
   const run = new TextRun({ text, bold: true, size: 18, color: clr.primary });
+  const align = center ? { alignment: AlignmentType.CENTER } : {};
+  const date = dateLine === undefined ? [] : [new Paragraph({ ...align, children: [new TextRun({ text: dateLine, size: 16, color: clr.primary })] })];
   return new TableCell({
     width: { size: width, type: WidthType.DXA },
     shading: { type: ShadingType.SOLID, color: clr.primaryLt, fill: clr.primaryLt },
-    children: [new Paragraph(center ? { alignment: AlignmentType.CENTER, children: [run] } : { children: [run] })],
+    children: [...date, new Paragraph({ ...align, children: [run] })],
   });
 }
 
@@ -215,11 +230,17 @@ function checklistBodyCell(width: number, paragraph: Paragraph): TableCell {
   });
 }
 
-/** チェックリスト表の1行。未評価の項目は「—」を薄い色で出す */
-function checklistRow(categoryName: string, description: string, rating: Rating | undefined, clr: DocxColors): TableRow {
+interface ChecklistRowContent {
+  categoryName: string;
+  description: string;
+  rating: Rating | undefined;
+}
+
+/** チェックリスト表の1行。未評価の項目は「—」を薄い色で出す. widths: CHECKLIST_COL_WIDTHS, or CHECKLIST_CONFIRM_COL_WIDTHS for a row with the blank confirm cell */
+function checklistRow({ categoryName, description, rating }: ChecklistRowContent, clr: DocxColors, widths: number[]): TableRow {
   const text = rating ?? '—';
   const ratingColor = rating ? RATING_HEX[rating] : clr.textFaint;
-  const [catW, itemW, ratingW] = CHECKLIST_COL_WIDTHS;
+  const [catW, itemW, ratingW, confirmW] = widths;
   return new TableRow({
     children: [
       checklistBodyCell(catW, new Paragraph({ children: [new TextRun({ text: categoryName, size: 18, color: clr.textMuted })] })),
@@ -228,29 +249,37 @@ function checklistRow(categoryName: string, description: string, rating: Rating 
         alignment: AlignmentType.CENTER,
         children: [new TextRun({ text, bold: true, size: 22, color: ratingColor })],
       })),
+      // Left blank for the ICT to write the rating at the confirmation
+      ...(confirmW === undefined ? [] : [checklistBodyCell(confirmW, new Paragraph({ children: [] }))]),
     ],
   });
 }
 
-/** 1. チェックリスト: 全項目と評価の表 */
+/**
+ * 1. チェックリスト: 全項目と評価の表. With the confirmation columns (reportHasConfirm), the rating column is headed with
+ * the round's date and a blank confirm column follows it, for the ICT to write the rating when it checks the improvement.
+ */
 export function buildChecklistSection(roundData: RoundData, categories: ChecklistCategory[], clr: DocxColors): (Paragraph | Table)[] {
-  const [catW, itemW, ratingW] = CHECKLIST_COL_WIDTHS;
+  const confirm = reportHasConfirm(roundData);
+  const widths = confirm ? CHECKLIST_CONFIRM_COL_WIDTHS : CHECKLIST_COL_WIDTHS;
+  const [catW, itemW, ratingW, confirmW] = widths;
   const header = new TableRow({
     children: [
       checklistHeaderCell('ジャンル', catW, clr),
       checklistHeaderCell('チェック項目', itemW, clr),
-      checklistHeaderCell('評価', ratingW, clr, true),
+      checklistHeaderCell('評価', ratingW, clr, { center: true, dateLine: confirm ? roundDateLabel(roundData.startTime) ?? CONFIRM_DATE_BLANK : undefined }),
+      ...(confirm ? [checklistHeaderCell('確認', confirmW, clr, { center: true, dateLine: CONFIRM_DATE_BLANK })] : []),
     ],
   });
   const rows = categories.flatMap((cat) =>
     cat.items.map((item) => {
       const result = roundData.checklistResults.find((r) => r.itemId === item.id);
-      return checklistRow(cat.category, item.description, result?.rating, clr);
+      return checklistRow({ categoryName: cat.category, description: item.description, rating: result?.rating }, clr, widths);
     }),
   );
   return [
     sectionHeading('1', 'チェックリスト', clr),
-    new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, columnWidths: CHECKLIST_COL_WIDTHS, rows: [header, ...rows] }),
+    new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, columnWidths: widths, rows: [header, ...rows] }),
     new Paragraph({ spacing: { after: 160 }, children: [] }),
   ];
 }
