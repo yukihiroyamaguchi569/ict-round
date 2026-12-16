@@ -122,6 +122,30 @@ describe('buildDocxBlob（4 の節を出さない）', () => {
   });
 });
 
+describe('buildDocxBlob（5 改善策および確認）', () => {
+  const CONFIRM_HEADING = '5  改善策および確認';
+
+  it('確認欄がオンなら、4 の節のあとの最後の節として 5 の見出しと表を出す', async () => {
+    const xml = await readDocumentXml(await buildDocxBlob({ ...makeRoundData('良好'), improvementConfirm: true }, [HYGIENE]));
+    const paragraphs = paragraphTexts(xml);
+
+    expect(paragraphs.indexOf(CONFIRM_HEADING)).toBeGreaterThan(paragraphs.indexOf(IMPROVEMENT_HEADING));
+    const body = xml.slice(xml.indexOf('<w:body>'), xml.indexOf('<w:sectPr'));
+    expect(body.lastIndexOf('<w:tbl>')).toBeGreaterThan(body.indexOf('改善策および確認'));
+    expect(allTexts(body.slice(body.lastIndexOf('<w:tbl>')))).toEqual(['項目番号', '部署改善案', '入力者', '確認者']);
+  });
+
+  it.each([
+    ['確認欄がオフ', {}],
+    ['4 を報告書に入れない', { improvementConfirm: true, improvementHidden: true }],
+  ])('%s なら 5 の節を出さない', async (_label, overrides: Partial<RoundData>) => {
+    const xml = await readDocumentXml(await buildDocxBlob({ ...makeRoundData('良好'), ...overrides }, [HYGIENE]));
+
+    expect(paragraphTexts(xml)).not.toContain(CONFIRM_HEADING);
+    expect(xml).not.toContain('部署改善案');
+  });
+});
+
 describe('buildDocxBlob（サンプルの表題）', () => {
   it('サンプルの報告書は表題に【サンプル】を付ける', async () => {
     const xml = await readDocumentXml(await buildDocxBlob(makeRoundData(''), [HYGIENE], true));

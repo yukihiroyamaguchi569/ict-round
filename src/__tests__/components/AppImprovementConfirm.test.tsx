@@ -44,7 +44,7 @@ describe('App audit confirmation columns', () => {
     await user.click(tab('総評'));
 
     expect(confirmBox()).not.toBeChecked();
-    expect(confirmBox()).toHaveAccessibleDescription('チェック表に「確認」の列が付きます');
+    expect(confirmBox()).toHaveAccessibleDescription('チェック表に「確認」の列が、最後に「5 改善策および確認」の表が付きます');
     await user.click(screen.getByRole('checkbox', { name: '報告書に入れる' }));
     expect(screen.queryByRole('checkbox', { name: '監査用の確認欄を付ける' })).not.toBeInTheDocument();
 

@@ -54,3 +54,27 @@ describe('ReportDocument confirmation columns', () => {
     expect(checklistTable().headings).toEqual(['ジャンル', 'チェック項目', '評価']);
   });
 });
+
+describe('ReportDocument section 5', () => {
+  it('確認欄がオンなら 4 のあとに、見出し行と空の 5 行の「5 改善策および確認」の表を出す', () => {
+    render(<ReportDocument roundData={{ ...roundData, improvementConfirm: true }} categories={categories} />);
+
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings.slice(-2)).toEqual(['4部署担当者の改善策', '5改善策および確認']);
+    const table = screen.getAllByRole('table').at(-1);
+    if (!table) throw new Error('no table');
+    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['項目番号', '部署改善案', '入力者', '確認者']);
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(5);
+    for (const row of rows) expect(within(row).getAllByRole('cell').every((cell) => cell.textContent === '')).toBe(true);
+  });
+
+  it.each([
+    ['確認欄がオフ', {}],
+    ['4 を報告書に入れない', { improvementConfirm: true, improvementHidden: true }],
+  ])('%s なら 5 の節を出さない', (_label, overrides: Partial<RoundData>) => {
+    render(<ReportDocument roundData={{ ...roundData, ...overrides }} categories={categories} />);
+
+    expect(screen.queryByRole('heading', { name: /改善策および確認/ })).not.toBeInTheDocument();
+  });
+});
