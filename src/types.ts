@@ -46,6 +46,8 @@ export interface RoundData {
   improvementDueDate?: string;
   /** true when section 4 (部署担当者の改善策) is left out of the report; absent when it is included */
   improvementHidden?: boolean;
+  /** The ICT's request shown in section 4, as chosen (one of IMPROVEMENT_REQUESTS); absent when none is chosen */
+  improvementRequest?: string;
 }
 
 /**

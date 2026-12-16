@@ -104,6 +104,20 @@ export function setImprovementHidden(round: RoundData, hidden: boolean): RoundDa
   return next;
 }
 
+/** The requests the ICT can choose to show in section 4, word for word */
+export const IMPROVEMENT_REQUESTS = [
+  '部署の改善策を記入して下さい',
+  '次回ラウンドまでに改善してください',
+  '早急に改善が必要です。ICTが介入します。',
+] as const;
+
+/** An empty request removes the field, so choosing none brings the round back to how it was opened. */
+export function setImprovementRequest(round: RoundData, request: string): RoundData {
+  const next: RoundData = { ...round, improvementRequest: request };
+  if (!request) delete next.improvementRequest;
+  return next;
+}
+
 export function setInspectorName(round: RoundData, inspectorName: string): RoundData {
   return { ...round, inspectorName };
 }

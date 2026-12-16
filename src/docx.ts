@@ -292,11 +292,13 @@ const IMPROVEMENT_BOX_MIN_H = 1984;
  * 4. 部署担当者の改善策: the note and one empty box the department fills in.
  * The divider, heading and note keep with the box, and the box never splits, so the section stays on one page.
  */
-export function buildImprovementSection(clr: DocxColors, dueDate?: string): (Paragraph | Table)[] {
+export function buildImprovementSection(clr: DocxColors, dueDate?: string, request?: string): (Paragraph | Table)[] {
   return [
     sectionDivider(clr, true),
     sectionHeading('4', '部署担当者の改善策', clr, true),
     new Paragraph({ keepNext: true, spacing: { after: 80 }, children: [new TextRun({ text: improvementNote(dueDate), size: 22, color: clr.text })] }),
+    // The ICT's request, between the note and the box
+    ...(request ? [new Paragraph({ keepNext: true, spacing: { after: 80 }, children: [new TextRun({ text: request, bold: true, size: 22, color: clr.text })] })] : []),
     new Table({
       width: { size: PORTRAIT_CONTENT_W, type: WidthType.DXA },
       columnWidths: [PORTRAIT_CONTENT_W],
@@ -319,7 +321,7 @@ export async function buildDocxBlob(roundData: RoundData, categories: ChecklistC
     ...buildChecklistSection(roundData, categories, clr),
     ...buildPhotoSection(roundData, categories, clr),
     ...buildEvaluationSection(roundData.overallEvaluation, clr),
-    ...(roundData.improvementHidden ? [] : buildImprovementSection(clr, roundData.improvementDueDate)),
+    ...(roundData.improvementHidden ? [] : buildImprovementSection(clr, roundData.improvementDueDate, roundData.improvementRequest)),
   ];
   const doc = new Document({ sections: [{ children }] });
   return Packer.toBlob(doc);

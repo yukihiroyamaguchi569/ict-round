@@ -53,7 +53,7 @@ function setup(overrides: Partial<Props> = {}) {
     onDeleteItemPhoto: vi.fn(),
     onDeleteGeneralPhoto: vi.fn(),
     onEvaluationChange: vi.fn(),
-    improvementEdits: { changeImprovementDueDate: vi.fn(), changeImprovementHidden: vi.fn() },
+    improvementEdits: { changeImprovementDueDate: vi.fn(), changeImprovementHidden: vi.fn(), changeImprovementRequest: vi.fn() },
     onInspectorChange: vi.fn(),
     onReport: vi.fn(),
     onSave: vi.fn(() => Promise.resolve(true)),
@@ -341,8 +341,26 @@ describe('MainScreen tabs', () => {
     rerender({ roundData: round({ improvementHidden: true }) });
     expect(screen.getByRole('checkbox', { name: '報告書に入れる' })).not.toBeChecked();
     expect(screen.queryByLabelText('改善策の提出期限')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('ICT からの依頼')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox', { name: '報告書に入れる' }));
     expect(props.improvementEdits.changeImprovementHidden).toHaveBeenLastCalledWith(false);
+  });
+
+  it('offers the three requests after "選ばない" and passes the choice up', () => {
+    const { props } = setup({ activeTab: 'evaluation' });
+    const select = screen.getByLabelText('ICT からの依頼');
+    expect(select).toHaveValue('');
+    expect([...select.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      '選ばない',
+      '部署の改善策を記入して下さい',
+      '次回ラウンドまでに改善してください',
+      '早急に改善が必要です。ICTが介入します。',
+    ]);
+
+    fireEvent.change(select, { target: { value: '次回ラウンドまでに改善してください' } });
+    expect(props.improvementEdits.changeImprovementRequest).toHaveBeenLastCalledWith('次回ラウンドまでに改善してください');
+    fireEvent.change(select, { target: { value: '' } });
+    expect(props.improvementEdits.changeImprovementRequest).toHaveBeenLastCalledWith('');
   });
 
   it('passes photo deletions up', async () => {

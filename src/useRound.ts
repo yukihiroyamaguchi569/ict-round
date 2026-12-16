@@ -13,6 +13,7 @@ import {
   setInspectorName,
   setImprovementDueDate,
   setImprovementHidden,
+  setImprovementRequest,
   buildSavedRound,
   saveErrorReason,
   roundSaveErrorMessage,
@@ -33,6 +34,7 @@ function roundEdits(setRoundData: Dispatch<SetStateAction<RoundData>>) {
     changeEvaluation: (text: string) => setRoundData((prev) => setEvaluation(prev, text)),
     changeImprovementDueDate: (date: string) => setRoundData((prev) => setImprovementDueDate(prev, date)),
     changeImprovementHidden: (hidden: boolean) => setRoundData((prev) => setImprovementHidden(prev, hidden)),
+    changeImprovementRequest: (request: string) => setRoundData((prev) => setImprovementRequest(prev, request)),
   };
 }
 

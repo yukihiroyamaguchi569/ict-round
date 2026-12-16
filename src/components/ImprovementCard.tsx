@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import type { RoundData } from '../types';
+import { IMPROVEMENT_REQUESTS } from '../roundData';
 
 /** Edits of section 4 (部署担当者の改善策) of the round in progress */
 export interface ImprovementEdits {
@@ -7,6 +8,8 @@ export interface ImprovementEdits {
   changeImprovementDueDate: (date: string) => void;
   /** Section 4 left out of the report (true) or included (false) */
   changeImprovementHidden: (hidden: boolean) => void;
+  /** '' when none is chosen */
+  changeImprovementRequest: (request: string) => void;
 }
 
 interface Props {
@@ -14,7 +17,14 @@ interface Props {
   edits: ImprovementEdits;
 }
 
-/** Card on the evaluation tab: whether section 4 goes into the report, and its due date while it does. */
+/** The requests to offer: the fixed ones, plus the round's own when it is not among them (an older wording), so the select shows what the report shows */
+function requestChoices(current?: string): string[] {
+  const choices: string[] = [...IMPROVEMENT_REQUESTS];
+  if (current && !choices.includes(current)) choices.push(current);
+  return choices;
+}
+
+/** Card on the evaluation tab: whether section 4 goes into the report, and its due date and the ICT's request while it does. */
 export default function ImprovementCard({ roundData, edits }: Props) {
   const id = useId();
   const hidden = roundData.improvementHidden === true;
@@ -44,6 +54,22 @@ export default function ImprovementCard({ roundData, edits }: Props) {
           <p className="text-xs text-text-faint mt-2 leading-relaxed">
             報告書の「4 部署担当者の改善策」に「○月○日までに ICT へ提出」と出ます。空欄なら日付は空けて出ます。
           </p>
+        </div>
+      )}
+      {!hidden && (
+        <div className="mt-4">
+          <label htmlFor={`${id}-request`} className="block text-sm font-bold text-text-muted mb-2">ICT からの依頼</label>
+          <select
+            id={`${id}-request`}
+            value={roundData.improvementRequest ?? ''}
+            onChange={(e) => edits.changeImprovementRequest(e.target.value)}
+            className="w-full px-4 py-3 text-base rounded-t border-2 border-line bg-surface text-text focus:border-primary focus:outline-none"
+          >
+            <option value="">選ばない</option>
+            {requestChoices(roundData.improvementRequest).map((request) => (
+              <option key={request} value={request}>{request}</option>
+            ))}
+          </select>
         </div>
       )}
     </section>
