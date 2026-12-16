@@ -53,7 +53,7 @@ function setup(overrides: Partial<Props> = {}) {
     onDeleteItemPhoto: vi.fn(),
     onDeleteGeneralPhoto: vi.fn(),
     onEvaluationChange: vi.fn(),
-    onImprovementDueDateChange: vi.fn(),
+    improvementEdits: { changeImprovementDueDate: vi.fn() },
     onInspectorChange: vi.fn(),
     onReport: vi.fn(),
     onSave: vi.fn(() => Promise.resolve(true)),
@@ -324,9 +324,9 @@ describe('MainScreen tabs', () => {
     const input = screen.getByLabelText('改善策の提出期限');
 
     fireEvent.change(input, { target: { value: '2027-01-05' } });
-    expect(props.onImprovementDueDateChange).toHaveBeenLastCalledWith('2027-01-05');
+    expect(props.improvementEdits.changeImprovementDueDate).toHaveBeenLastCalledWith('2027-01-05');
     fireEvent.change(input, { target: { value: '' } });
-    expect(props.onImprovementDueDateChange).toHaveBeenLastCalledWith('');
+    expect(props.improvementEdits.changeImprovementDueDate).toHaveBeenLastCalledWith('');
     expect(props.onEvaluationChange).not.toHaveBeenCalled();
   });
 

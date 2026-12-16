@@ -86,6 +86,20 @@ function ReportPhotos({ roundData, categories, totalPhotos }: Props & { totalPho
   );
 }
 
+/** 4. 部署担当者の改善策: the note and the empty box the department writes in */
+function ReportImprovement({ roundData }: Pick<Props, 'roundData'>) {
+  return (
+    <div>
+      <h2 className="text-sm font-extrabold text-text mb-3 flex items-center gap-2">
+        <span className="w-6 h-6 rounded-lg bg-primary text-white text-xs font-extrabold flex items-center justify-center" style={{ boxShadow: 'var(--t-btn-glow)' }}>4</span>
+        部署担当者の改善策
+      </h2>
+      <p className="text-sm text-text px-1 mb-2">{improvementNote(roundData.improvementDueDate)}</p>
+      <div className="h-24 border border-line rounded-t" aria-hidden="true" />
+    </div>
+  );
+}
+
 /** 画面上の報告書プレビュー。並びは出力する .docx と同じ */
 export default function ReportDocument({ roundData, categories, isSample = false }: Props & { isSample?: boolean }) {
   const reportRef = useRef<HTMLDivElement>(null);
@@ -140,14 +154,7 @@ export default function ReportDocument({ roundData, categories, isSample = false
       </div>
 
       {/* Section 4: Improvement plan the department writes in after export */}
-      <div>
-        <h2 className="text-sm font-extrabold text-text mb-3 flex items-center gap-2">
-          <span className="w-6 h-6 rounded-lg bg-primary text-white text-xs font-extrabold flex items-center justify-center" style={{ boxShadow: 'var(--t-btn-glow)' }}>4</span>
-          部署担当者の改善策
-        </h2>
-        <p className="text-sm text-text px-1 mb-2">{improvementNote(roundData.improvementDueDate)}</p>
-        <div className="h-24 border border-line rounded-t" aria-hidden="true" />
-      </div>
+      <ReportImprovement roundData={roundData} />
 
     </div>
   );

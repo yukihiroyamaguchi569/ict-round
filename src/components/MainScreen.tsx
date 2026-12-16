@@ -3,6 +3,7 @@ import MainHeader from './MainHeader';
 import ChecklistTab from './ChecklistTab';
 import PhotoTab from './PhotoTab';
 import EvaluationTab from './EvaluationTab';
+import type { ImprovementEdits } from './ImprovementCard';
 import BottomTabBar from './BottomTabBar';
 
 type MainTab = 'checklist' | 'photos' | 'evaluation';
@@ -19,8 +20,7 @@ interface Props {
   onDeleteItemPhoto: (itemId: string, photoId: string) => void;
   onDeleteGeneralPhoto: (photoId: string) => void;
   onEvaluationChange: (text: string) => void;
-  /** Due date of the improvement plan as YYYY-MM-DD; '' when cleared */
-  onImprovementDueDateChange: (date: string) => void;
+  improvementEdits: ImprovementEdits;
   onInspectorChange: (name: string) => void;
   onReport: () => void;
   onSave: () => Promise<boolean>;
@@ -40,7 +40,7 @@ export default function MainScreen({
   onDeleteItemPhoto,
   onDeleteGeneralPhoto,
   onEvaluationChange,
-  onImprovementDueDateChange,
+  improvementEdits,
   onInspectorChange,
   onReport,
   onSave,
@@ -74,7 +74,7 @@ export default function MainScreen({
         onDeleteItemPhoto={onDeleteItemPhoto}
         onDeleteGeneralPhoto={onDeleteGeneralPhoto}
         onEvaluationChange={onEvaluationChange}
-        onImprovementDueDateChange={onImprovementDueDateChange}
+        improvementEdits={improvementEdits}
       />
 
       {/* Bottom tab bar */}
@@ -99,7 +99,7 @@ type TabContentProps = Pick<
   | 'onDeleteItemPhoto'
   | 'onDeleteGeneralPhoto'
   | 'onEvaluationChange'
-  | 'onImprovementDueDateChange'
+  | 'improvementEdits'
 >;
 
 /** Body of the active tab. */
@@ -112,7 +112,7 @@ function TabContent({
   onDeleteItemPhoto,
   onDeleteGeneralPhoto,
   onEvaluationChange,
-  onImprovementDueDateChange,
+  improvementEdits,
 }: TabContentProps) {
   return (
     <div className="pb-20">
@@ -137,8 +137,8 @@ function TabContent({
         <EvaluationTab
           value={roundData.overallEvaluation}
           onChange={onEvaluationChange}
-          dueDate={roundData.improvementDueDate ?? ''}
-          onDueDateChange={onImprovementDueDateChange}
+          roundData={roundData}
+          improvementEdits={improvementEdits}
         />
       )}
     </div>

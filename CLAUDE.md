@@ -181,7 +181,8 @@ src/
     RatingButtons.tsx      A / B / C rating buttons for one item
     PhotoTab.tsx           Photo tab: item-linked and general photos
     PhotoForm.tsx          Add-photo screen: capture / gallery buttons, preview, linked item, comment (logic in usePhotoDraft)
-    EvaluationTab.tsx      Overall evaluation free-text input and the improvement plan due date
+    EvaluationTab.tsx      Overall evaluation free-text input, with the section 4 card below it
+    ImprovementCard.tsx    Section 4 (部署担当者の改善策) card of the evaluation tab: its due date
     LeaveRoundDialog.tsx   Confirm save / discard when leaving a round with unsaved changes (every button disabled while saving)
     WhatsNewDialog.tsx     "What's new" dialog shown on the start screen after an app update
     RoundDraftDialog.tsx   Dialog offering the unfinished round (title, continue / discard; not closed by Escape, buttons disabled while working)
