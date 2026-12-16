@@ -337,6 +337,17 @@ describe('ReportPreview photo comments', () => {
   });
 });
 
+describe('ReportPreview without section 4', () => {
+  it('leaves section 4 out when the round hides it', async () => {
+    renderPreview(false, { ...roundData, improvementHidden: true });
+
+    expect(screen.queryByRole('heading', { name: /部署担当者の改善策/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/ICT へ提出/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /総評/ })).toBeInTheDocument();
+    await waitFor(() => expect(buildDocxBlob).toHaveBeenCalled());
+  });
+});
+
 describe('ReportPreview marking this device as having used rounds', () => {
   const ROUND_USED_KEY = 'icn-round:round-used';
 

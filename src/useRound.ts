@@ -12,6 +12,7 @@ import {
   setEvaluation,
   setInspectorName,
   setImprovementDueDate,
+  setImprovementHidden,
   buildSavedRound,
   saveErrorReason,
   roundSaveErrorMessage,
@@ -31,6 +32,7 @@ function roundEdits(setRoundData: Dispatch<SetStateAction<RoundData>>) {
     deleteGeneralPhoto: (photoId: string) => setRoundData((prev) => deleteGeneralPhoto(prev, photoId)),
     changeEvaluation: (text: string) => setRoundData((prev) => setEvaluation(prev, text)),
     changeImprovementDueDate: (date: string) => setRoundData((prev) => setImprovementDueDate(prev, date)),
+    changeImprovementHidden: (hidden: boolean) => setRoundData((prev) => setImprovementHidden(prev, hidden)),
   };
 }
 

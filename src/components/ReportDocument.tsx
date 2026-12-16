@@ -153,8 +153,8 @@ export default function ReportDocument({ roundData, categories, isSample = false
         )}
       </div>
 
-      {/* Section 4: Improvement plan the department writes in after export */}
-      <ReportImprovement roundData={roundData} />
+      {/* Section 4: Improvement plan the department writes in after export; left out when hidden */}
+      {!roundData.improvementHidden && <ReportImprovement roundData={roundData} />}
 
     </div>
   );

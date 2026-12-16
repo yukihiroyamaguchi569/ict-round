@@ -10,6 +10,7 @@ import {
   setEvaluation,
   setInspectorName,
   setImprovementDueDate,
+  setImprovementHidden,
   savedRoundTitle,
   buildSavedRound,
   buildPhoto,
@@ -216,6 +217,22 @@ describe('setImprovementDueDate', () => {
 
   it('日付の無いラウンドを空にしても項目は増えない', () => {
     expect('improvementDueDate' in setImprovementDueDate(round(), '')).toBe(false);
+  });
+});
+
+describe('setImprovementHidden', () => {
+  it('出さないときだけ true を持ち、入れ直すと項目ごと消えて開いたときと同じ JSON に戻る', () => {
+    const hidden = setImprovementHidden(round(), true);
+    expect(hidden.improvementHidden).toBe(true);
+
+    const shown = setImprovementHidden(hidden, false);
+    expect('improvementHidden' in shown).toBe(false);
+    expect(JSON.stringify(shown)).toBe(JSON.stringify(round()));
+  });
+
+  it('提出期限は隠しても残す', () => {
+    const hidden = setImprovementHidden(setImprovementDueDate(round(), '2026-12-26'), true);
+    expect(hidden.improvementDueDate).toBe('2026-12-26');
   });
 });
 
