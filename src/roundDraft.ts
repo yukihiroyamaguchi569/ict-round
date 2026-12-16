@@ -66,15 +66,23 @@ function parseRoundData(value: unknown): RoundData | null {
 type RoundTexts = Omit<RoundData, 'checklistResults' | 'generalPhotos'>;
 
 function parseRoundTexts(value: Record<string, unknown>): RoundTexts | null {
-  const { inspectorName, wardName, startTime, overallEvaluation, checklistName, improvementDueDate } = value;
+  const { inspectorName, wardName, startTime, overallEvaluation, checklistName } = value;
   if (typeof inspectorName !== 'string' || typeof wardName !== 'string') return null;
   if (typeof startTime !== 'string' || typeof overallEvaluation !== 'string') return null;
   if (checklistName !== undefined && typeof checklistName !== 'string') return null;
-  const texts: RoundTexts = { inspectorName, wardName, startTime, overallEvaluation };
+  const texts: RoundTexts = { inspectorName, wardName, startTime, overallEvaluation, ...parseImprovement(value) };
   if (checklistName !== undefined) texts.checklistName = checklistName;
-  // A due date that is not a string is dropped alone; the rest of the draft is kept.
-  if (typeof improvementDueDate === 'string') texts.improvementDueDate = improvementDueDate;
   return texts;
+}
+
+type ImprovementFields = Pick<RoundData, 'improvementDueDate'>;
+
+/** Section 4 fields; a value of the wrong type is dropped alone and the rest of the draft is kept. */
+function parseImprovement(value: Record<string, unknown>): ImprovementFields {
+  const { improvementDueDate } = value;
+  const fields: ImprovementFields = {};
+  if (typeof improvementDueDate === 'string') fields.improvementDueDate = improvementDueDate;
+  return fields;
 }
 
 function parseItemResult(value: unknown): ChecklistItemResult | null {

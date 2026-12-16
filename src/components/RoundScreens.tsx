@@ -73,7 +73,7 @@ export default function RoundScreens({ round, categories, onSave, onExit }: Prop
           onDeleteItemPhoto={round.deleteItemPhoto}
           onDeleteGeneralPhoto={round.deleteGeneralPhoto}
           onEvaluationChange={round.changeEvaluation}
-          onImprovementDueDateChange={round.changeImprovementDueDate}
+          improvementEdits={round}
           onInspectorChange={round.changeInspector}
           onReport={() => setScreen('report')}
           onSave={save}
