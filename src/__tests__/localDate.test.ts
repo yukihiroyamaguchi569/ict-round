@@ -77,15 +77,16 @@ describe('formatDueDate', () => {
 });
 
 describe('localDateAfterDays', () => {
+  // Plain numbers (year, month 1-12, day, hour, minute): the Date is made in the test, after the zone is set.
   it.each([
-    ['同じ月の中', new Date(2026, 9, 6, 7, 0), 7, '2026-10-13'],
-    ['月末を越える', new Date(2026, 9, 28, 9, 0), 7, '2026-11-04'],
-    ['年末を越える', new Date(2026, 11, 28, 9, 0), 7, '2027-01-04'],
-    ['うるう年の 2 月 29 日に止まる', new Date(2028, 1, 22, 9, 0), 7, '2028-02-29'],
-    ['うるう年でない年は 3 月に進む', new Date(2027, 1, 22, 9, 0), 7, '2027-03-01'],
-    ['0 日後はその日', new Date(2026, 9, 6, 23, 59), 0, '2026-10-06'],
-  ])('%s', (_label, date, days, expected) => {
-    expect(localDateAfterDays(date, days)).toBe(expected);
+    ['同じ月の中', [2026, 10, 6, 7, 0], 7, '2026-10-13'],
+    ['月末を越える', [2026, 10, 28, 9, 0], 7, '2026-11-04'],
+    ['年末を越える', [2026, 12, 28, 9, 0], 7, '2027-01-04'],
+    ['うるう年の 2 月 29 日に止まる', [2028, 2, 22, 9, 0], 7, '2028-02-29'],
+    ['うるう年でない年は 3 月に進む', [2027, 2, 22, 9, 0], 7, '2027-03-01'],
+    ['0 日後はその日', [2026, 10, 6, 23, 59], 0, '2026-10-06'],
+  ])('%s', (_label, [year, month, day, hour, minute], days, expected) => {
+    expect(localDateAfterDays(new Date(year, month - 1, day, hour, minute), days)).toBe(expected);
   });
 
   it('JST の早朝（UTC ではまだ前日）でも端末の日付から数える', () => {
