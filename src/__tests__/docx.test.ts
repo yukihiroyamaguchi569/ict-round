@@ -110,6 +110,18 @@ describe('buildDocxBlob（改善策の提出期限）', () => {
   });
 });
 
+describe('buildDocxBlob（4 の節を出さない）', () => {
+  it('出さないと決めたラウンドでは、4 の節の見出し・注記・表を出さない', async () => {
+    const round = { ...makeRoundData('良好'), improvementHidden: true, improvementDueDate: '2026-12-26' };
+    const xml = await readDocumentXml(await buildDocxBlob(round, [HYGIENE]));
+    const paragraphs = paragraphTexts(xml);
+
+    expect(paragraphs).not.toContain(IMPROVEMENT_HEADING);
+    expect(xml).not.toContain('ICT へ提出');
+    expect(paragraphs.slice(paragraphs.indexOf(EVALUATION_HEADING) + 1)).toEqual(['良好']);
+  });
+});
+
 describe('buildDocxBlob（サンプルの表題）', () => {
   it('サンプルの報告書は表題に【サンプル】を付ける', async () => {
     const xml = await readDocumentXml(await buildDocxBlob(makeRoundData(''), [HYGIENE], true));

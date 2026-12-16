@@ -53,7 +53,7 @@ function setup(overrides: Partial<Props> = {}) {
     onDeleteItemPhoto: vi.fn(),
     onDeleteGeneralPhoto: vi.fn(),
     onEvaluationChange: vi.fn(),
-    improvementEdits: { changeImprovementDueDate: vi.fn() },
+    improvementEdits: { changeImprovementDueDate: vi.fn(), changeImprovementHidden: vi.fn() },
     onInspectorChange: vi.fn(),
     onReport: vi.fn(),
     onSave: vi.fn(() => Promise.resolve(true)),
@@ -328,6 +328,21 @@ describe('MainScreen tabs', () => {
     fireEvent.change(input, { target: { value: '' } });
     expect(props.improvementEdits.changeImprovementDueDate).toHaveBeenLastCalledWith('');
     expect(props.onEvaluationChange).not.toHaveBeenCalled();
+  });
+
+  it('includes section 4 by default and hides the due date when it is left out', () => {
+    const { props, rerender } = setup({ activeTab: 'evaluation' });
+    const include = screen.getByRole('checkbox', { name: '報告書に入れる' });
+    expect(include).toBeChecked();
+
+    fireEvent.click(include);
+    expect(props.improvementEdits.changeImprovementHidden).toHaveBeenLastCalledWith(true);
+
+    rerender({ roundData: round({ improvementHidden: true }) });
+    expect(screen.getByRole('checkbox', { name: '報告書に入れる' })).not.toBeChecked();
+    expect(screen.queryByLabelText('改善策の提出期限')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: '報告書に入れる' }));
+    expect(props.improvementEdits.changeImprovementHidden).toHaveBeenLastCalledWith(false);
   });
 
   it('passes photo deletions up', async () => {

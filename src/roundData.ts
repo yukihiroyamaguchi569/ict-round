@@ -97,6 +97,13 @@ export function setImprovementDueDate(round: RoundData, date: string): RoundData
   return next;
 }
 
+/** Including section 4 removes the field, so switching it back brings the round back to how it was opened. */
+export function setImprovementHidden(round: RoundData, hidden: boolean): RoundData {
+  const next: RoundData = { ...round, improvementHidden: true };
+  if (!hidden) delete next.improvementHidden;
+  return next;
+}
+
 export function setInspectorName(round: RoundData, inspectorName: string): RoundData {
   return { ...round, inspectorName };
 }

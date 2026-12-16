@@ -44,6 +44,8 @@ export interface RoundData {
   checklistName?: string;
   /** Due date of the department's improvement plan as YYYY-MM-DD; absent when not entered */
   improvementDueDate?: string;
+  /** true when section 4 (部署担当者の改善策) is left out of the report; absent when it is included */
+  improvementHidden?: boolean;
 }
 
 /**

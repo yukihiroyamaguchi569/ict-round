@@ -319,7 +319,7 @@ export async function buildDocxBlob(roundData: RoundData, categories: ChecklistC
     ...buildChecklistSection(roundData, categories, clr),
     ...buildPhotoSection(roundData, categories, clr),
     ...buildEvaluationSection(roundData.overallEvaluation, clr),
-    ...buildImprovementSection(clr, roundData.improvementDueDate),
+    ...(roundData.improvementHidden ? [] : buildImprovementSection(clr, roundData.improvementDueDate)),
   ];
   const doc = new Document({ sections: [{ children }] });
   return Packer.toBlob(doc);

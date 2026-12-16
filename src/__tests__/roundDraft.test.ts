@@ -111,6 +111,18 @@ describe('parseStoredDraft', () => {
     expect(parsed && 'improvementDueDate' in parsed.roundData).toBe(false);
   });
 
+  it('keeps improvementHidden only when it is true, dropping other values alone', () => {
+    const record = stored();
+    record.roundData.improvementHidden = true;
+    expect(parseStoredDraft(record)?.roundData.improvementHidden).toBe(true);
+
+    for (const value of [false, 'true', 1, null]) {
+      const broken: StoredDraft = structuredClone(stored());
+      Object.assign(broken.roundData, { improvementHidden: value });
+      expect(parseStoredDraft(broken)).toEqual(stored());
+    }
+  });
+
   it('accepts every rating', () => {
     for (const rating of ['A', 'B', 'C', null] as const) {
       const record = stored();
