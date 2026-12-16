@@ -39,6 +39,10 @@ describe('buildSampleRound', () => {
     expect(round.checklistName).toBe('標準チェックリスト');
   });
 
+  it('is due 7 days after its date, like a new round', () => {
+    expect(buildSampleRound(NOW, {}).improvementDueDate).toBe('2026-10-16');
+  });
+
   it('rates every item of the default checklist, in its order, with a mix of A, B and C', () => {
     const round = buildSampleRound(NOW, {});
     expect(round.checklistResults.map((r) => r.itemId)).toEqual(getAllItems(CHECKLIST_CATEGORIES).map((i) => i.id));

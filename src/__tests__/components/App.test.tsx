@@ -130,6 +130,8 @@ describe('App round start', () => {
       generalPhotos: [],
       overallEvaluation: '',
       checklistName: '病棟用',
+      // 7 days after the round's date (2026-10-06 in Tokyo)
+      improvementDueDate: '2026-10-13',
     });
   });
 

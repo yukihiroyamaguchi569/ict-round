@@ -62,6 +62,7 @@ describe('App saving a round', () => {
           generalPhotos: [],
           overallEvaluation: '',
           checklistName: '病棟用',
+          improvementDueDate: '2026-10-13',
         },
       },
     ]);
