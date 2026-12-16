@@ -5,6 +5,19 @@ export function localDateString(date: Date = new Date()): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+/**
+ * The device's local calendar date of `date` moved by `days`, as YYYY-MM-DD. The days are counted
+ * on the calendar in UTC, so a day the device's zone skipped or a DST change does not shift it.
+ */
+export function localDateAfterDays(date: Date, days: number): string {
+  const moved = new Date(0);
+  // setUTCFullYear, since Date.UTC reads years 0-99 as 1900-1999; out-of-range days roll over months and years.
+  moved.setUTCFullYear(date.getFullYear(), date.getMonth(), date.getDate() + days);
+  const month = String(moved.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(moved.getUTCDate()).padStart(2, '0');
+  return `${moved.getUTCFullYear()}-${month}-${day}`;
+}
+
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** A YYYY-MM-DD date as "12月26日" (no zero padding); null when empty, malformed or not a real date */

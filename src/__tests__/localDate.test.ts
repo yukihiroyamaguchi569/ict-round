@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { formatDueDate, localDateString } from '../localDate';
+import { formatDueDate, localDateAfterDays, localDateString } from '../localDate';
 
 // Node re-reads process.env.TZ when it changes, so this pins the zone regardless of the machine or CI.
 beforeEach(() => {
@@ -73,5 +73,39 @@ describe('formatDueDate', () => {
   it('0〜99 年も 1900 年代に読み替えず、その年の暦で判定する', () => {
     expect(formatDueDate('0004-02-29')).toBe('2月29日');
     expect(formatDueDate('0100-02-29')).toBeNull();
+  });
+});
+
+describe('localDateAfterDays', () => {
+  it.each([
+    ['同じ月の中', new Date(2026, 9, 6, 7, 0), 7, '2026-10-13'],
+    ['月末を越える', new Date(2026, 9, 28, 9, 0), 7, '2026-11-04'],
+    ['年末を越える', new Date(2026, 11, 28, 9, 0), 7, '2027-01-04'],
+    ['うるう年の 2 月 29 日に止まる', new Date(2028, 1, 22, 9, 0), 7, '2028-02-29'],
+    ['うるう年でない年は 3 月に進む', new Date(2027, 1, 22, 9, 0), 7, '2027-03-01'],
+    ['0 日後はその日', new Date(2026, 9, 6, 23, 59), 0, '2026-10-06'],
+  ])('%s', (_label, date, days, expected) => {
+    expect(localDateAfterDays(date, days)).toBe(expected);
+  });
+
+  it('JST の早朝（UTC ではまだ前日）でも端末の日付から数える', () => {
+    // 2026-10-06 07:00 JST
+    expect(localDateAfterDays(new Date('2026-10-05T22:00:00Z'), 7)).toBe('2026-10-13');
+  });
+
+  it('端末の地域で飛ばされた日（Pacific/Apia の 2011-12-30）もずれずに数える', () => {
+    vi.stubEnv('TZ', 'Pacific/Apia');
+    // 2011-12-29 09:00 in Apia; the next local day there is 12-31
+    const date = new Date(2011, 11, 29, 9, 0);
+    expect(localDateAfterDays(date, 1)).toBe('2011-12-30');
+    expect(localDateAfterDays(date, 7)).toBe('2012-01-05');
+  });
+
+  it('夏時間の切り替えをまたいでも日付がずれない', () => {
+    vi.stubEnv('TZ', 'America/New_York');
+    // 2026-03-07 23:30; the clocks go forward on 03-08
+    expect(localDateAfterDays(new Date(2026, 2, 7, 23, 30), 7)).toBe('2026-03-14');
+    // 2026-10-31 23:30; the clocks go back on 11-01
+    expect(localDateAfterDays(new Date(2026, 9, 31, 23, 30), 7)).toBe('2026-11-07');
   });
 });

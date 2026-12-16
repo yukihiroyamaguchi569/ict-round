@@ -22,6 +22,10 @@ import { buildSampleRound, type SamplePhotoImages } from './sampleRound';
 import { trackEvent } from './analytics';
 import { markRoundsUsed } from './roundUsage';
 import { readImprovementDefaults, rememberImprovementDefault, withImprovementDefaults } from './improvementDefaults';
+import { localDateAfterDays } from './localDate';
+
+/** Days after the round's date that a new round's improvement plan is due */
+const DUE_DAYS = 7;
 import type { RoundDraft } from './roundDraft';
 
 /** Input updates of the round's checklist ratings, photos, evaluation and improvement due date. */
@@ -49,6 +53,13 @@ function improvementSettingEdits(setRoundData: Dispatch<SetStateAction<RoundData
       if (remember) rememberImprovementDefault({ request });
     },
   };
+}
+
+/** A new round started now: due DUE_DAYS after today, with the section 4 settings this device remembers. */
+function newRound(checklist: SavedChecklist, name: string, wardName: string, now: Date): RoundData {
+  const round = createRound(checklist, name, wardName, formatStartTime(now));
+  const withDueDate = setImprovementDueDate(round, localDateAfterDays(now, DUE_DAYS));
+  return withImprovementDefaults(withDueDate, readImprovementDefaults());
 }
 
 /** Builds the round and hands it to persist; on failure of either records round_save_error, alerts and returns false. */
@@ -96,8 +107,7 @@ export function useRound() {
     /** Changed since opened or last saved; a cheap check for every render, unlike hasUnsavedChanges. */
     isDirty: roundData !== cleanData,
     start: (checklist: SavedChecklist, name: string, wardName: string) => {
-      const round = createRound(checklist, name, wardName, formatStartTime(new Date()));
-      open(withImprovementDefaults(round, readImprovementDefaults()), null);
+      open(newRound(checklist, name, wardName, new Date()), null);
       setCarriedInspectorName(name);
       trackEvent('round_start', { sample: false });
     },

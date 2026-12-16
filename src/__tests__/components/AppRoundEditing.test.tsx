@@ -222,7 +222,7 @@ describe('App leaving a round', () => {
     expect((await reportRound(user)).improvementDueDate).toBe('2026-12-26');
   });
 
-  it('clearing the improvement due date entered after opening leaves nothing unsaved', async () => {
+  it('putting the improvement due date back as it was opened leaves nothing unsaved', async () => {
     const { user } = renderApp();
     await startRound(user);
     await rateFirstItem(user);
@@ -230,8 +230,9 @@ describe('App leaving a round', () => {
     await saveSettled();
     await user.click(tab('総評'));
     const input = screen.getByLabelText('改善策の提出期限');
+    expect(input).toHaveValue('2026-10-13');
     fireEvent.change(input, { target: { value: '2026-12-26' } });
-    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.change(input, { target: { value: '2026-10-13' } });
 
     await user.click(homeButton());
     expect(leaveDialogHeading()).not.toBeInTheDocument();

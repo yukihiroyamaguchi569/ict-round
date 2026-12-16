@@ -51,7 +51,8 @@ describe('App section 4 settings remembered on this device', () => {
     const data = await reportRound(user);
     expect(data.improvementHidden).toBe(true);
     expect(data.improvementRequest).toBe(REQUEST);
-    expect(data.improvementDueDate).toBeUndefined();
+    // The due date is not carried over; the new round is due 7 days after its own date.
+    expect(data.improvementDueDate).toBe('2026-10-13');
     await user.click(tab('総評'));
     expect(includeBox()).not.toBeChecked();
     // A round started from the remembered settings has nothing unsaved yet.
@@ -67,6 +68,8 @@ describe('App section 4 settings remembered on this device', () => {
     await user.click(tab('総評'));
     expect(includeBox()).toBeChecked();
     expect(screen.getByLabelText('ICT からの依頼')).toHaveValue('');
+    // The sample keeps its own (absent) due date.
+    expect(screen.getByLabelText('改善策の提出期限')).toHaveValue('');
 
     fireEvent.change(screen.getByLabelText('ICT からの依頼'), { target: { value: '部署の改善策を記入して下さい' } });
     expect(JSON.parse(localStorage.getItem(KEY) ?? '')).toEqual({ hidden: true, request: REQUEST });
@@ -82,6 +85,7 @@ describe('App section 4 settings remembered on this device', () => {
     const data = await reportRound(user);
     expect(data.improvementHidden).toBeUndefined();
     expect(data.improvementRequest).toBeUndefined();
+    expect(data.improvementDueDate).toBeUndefined();
   });
 
   it('restores a draft with its own settings, not the remembered ones', async () => {
@@ -95,5 +99,6 @@ describe('App section 4 settings remembered on this device', () => {
     const data = await reportRound(user);
     expect(data.improvementHidden).toBeUndefined();
     expect(data.improvementRequest).toBeUndefined();
+    expect(data.improvementDueDate).toBeUndefined();
   });
 });
