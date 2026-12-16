@@ -89,6 +89,19 @@ describe('App improvement due days', () => {
     expect(localStorage.getItem(KEY)).toBeNull();
   });
 
+  it('accepts full-width digits, keeping the text as typed', async () => {
+    const { user } = renderApp();
+    await startRound(user);
+    await user.click(tab('総評'));
+    fireEvent.change(daysField(), { target: { value: '１４' } });
+
+    expect(daysField()).toHaveValue('１４');
+    expect(dueDate()).toHaveValue('2026-10-20');
+    expect(stored()).toEqual({ dueDays: 14 });
+    fireEvent.change(daysField(), { target: { value: '３' } });
+    expect(screen.getByRole('button', { name: '3日後' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('changing the date itself leaves the days alone', async () => {
     const { user } = renderApp();
     await startRound(user);

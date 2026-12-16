@@ -1,6 +1,7 @@
 import { useId } from 'react';
 import type { RoundData } from '../types';
 import { IMPROVEMENT_REQUESTS } from '../roundData';
+import { parseDueDays } from '../improvementDefaults';
 
 /** Edits of section 4 (部署担当者の改善策) of the round in progress */
 export interface ImprovementEdits {
@@ -16,7 +17,7 @@ export interface ImprovementEdits {
   changeImprovementDueDays: (text: string) => void;
 }
 
-const DAY_PRESETS = ['3', '7'];
+const DAY_PRESETS = [3, 7];
 
 interface Props {
   roundData: RoundData;
@@ -48,8 +49,8 @@ function DueDaysRow({ id, edits }: { id: string; edits: ImprovementEdits }) {
         <button
           key={days}
           type="button"
-          aria-pressed={edits.dueDaysText === days}
-          onClick={() => edits.changeImprovementDueDays(days)}
+          aria-pressed={parseDueDays(edits.dueDaysText) === days}
+          onClick={() => edits.changeImprovementDueDays(String(days))}
           className="h-10 px-3 rounded-t border-2 border-line text-sm font-bold text-text-muted aria-pressed:border-primary aria-pressed:bg-primary-light aria-pressed:text-primary"
         >
           {days}日後

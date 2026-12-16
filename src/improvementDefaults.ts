@@ -20,11 +20,13 @@ const MAX_DUE_DAYS = 365;
 
 const NONE: ImprovementDefaults = { hidden: false, request: '', dueDays: DEFAULT_DUE_DAYS };
 
-/** Days typed in the days field: a whole number 1-365, null when blank, undefined when not accepted. */
+/** Days typed in the days field: a whole number 1-365 (full-width digits too), null when blank, undefined when not accepted. */
 export function parseDueDays(text: string): number | null | undefined {
-  if (text.trim() === '') return null;
-  if (!/^\d+$/.test(text.trim())) return undefined;
-  const days = Number(text.trim());
+  // Full-width digits as typed with Japanese input on; the field keeps the text as typed.
+  const digits = text.trim().replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+  if (digits === '') return null;
+  if (!/^\d+$/.test(digits)) return undefined;
+  const days = Number(digits);
   return days >= 1 && days <= MAX_DUE_DAYS ? days : undefined;
 }
 
