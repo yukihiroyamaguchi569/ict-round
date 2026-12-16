@@ -14,6 +14,7 @@ export interface ImprovementDefaults {
   dueDays: number | null;
 }
 
+/** Days after the round's date that a new round (and the sample) is due */
 export const DEFAULT_DUE_DAYS = 7;
 const MAX_DUE_DAYS = 365;
 

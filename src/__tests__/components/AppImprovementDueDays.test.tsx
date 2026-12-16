@@ -117,7 +117,8 @@ describe('App improvement due days', () => {
     await user.click(screen.getByRole('button', { name: /サンプルデータで試す/ }));
     await screen.findByText('サンプルです（保存されません）');
     await user.click(tab('総評'));
-    expect(dueDate()).toHaveValue('');
+    // The default 7 days, not the remembered 3; the field and the date agree.
+    expect(dueDate()).toHaveValue('2026-10-13');
     expect(daysField()).toHaveValue('7');
 
     await user.click(screen.getByRole('button', { name: '3日後' }));
