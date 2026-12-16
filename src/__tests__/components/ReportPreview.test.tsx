@@ -22,6 +22,9 @@ const categories: ChecklistCategory[] = [
   { category: '手指衛生', items: [{ id: 'h1', category: '手指衛生', description: '手指消毒剤が配置されている' }] },
 ];
 
+/** round_export's section 4 values for roundData: in the report, no due date, no request */
+const IN_NO_SETTINGS = { improvement: 'in', due_days: 'none', ict_request: 'none' };
+
 const roundData: RoundData = {
   inspectorName: '田中',
   wardName: '3階東病棟',
@@ -212,7 +215,7 @@ describe('ReportPreview sharing and downloading', () => {
     await user.click(await screen.findByRole('button', { name: '共有' }));
 
     expect(share.mock.calls[0][0].title).toBe('感染対策ラウンド報告書');
-    await waitFor(() => expect(trackEvent).toHaveBeenCalledWith('round_export', { method: 'share', sample: false }));
+    await waitFor(() => expect(trackEvent).toHaveBeenCalledWith('round_export', { method: 'share', sample: false, ...IN_NO_SETTINGS }));
     expect(screen.getByRole('button', { name: '共有' })).toBeEnabled();
   });
 
@@ -253,7 +256,7 @@ describe('ReportPreview sharing and downloading', () => {
     expect(trackEvent).not.toHaveBeenCalledWith('round_export', expect.anything());
     await user.click(screen.getByRole('button', { name: 'Word出力' }));
     expect(saveAs).toHaveBeenCalledTimes(1);
-    expect(trackEvent).toHaveBeenCalledWith('round_export', { method: 'download', sample: false });
+    expect(trackEvent).toHaveBeenCalledWith('round_export', { method: 'download', sample: false, ...IN_NO_SETTINGS });
   });
 
   it('counts a download as an export', async () => {
@@ -263,7 +266,7 @@ describe('ReportPreview sharing and downloading', () => {
 
     const [file] = vi.mocked(saveAs).mock.calls[0];
     expect(file).toBeInstanceOf(File);
-    expect(trackEvent).toHaveBeenCalledWith('round_export', { method: 'download', sample: false });
+    expect(trackEvent).toHaveBeenCalledWith('round_export', { method: 'download', sample: false, ...IN_NO_SETTINGS });
   });
 });
 
@@ -277,7 +280,7 @@ describe('ReportPreview of the sample round', () => {
 
     expect(buildDocxBlob).toHaveBeenCalledWith(roundData, categories, true);
     expect(share.mock.calls[0][0].title).toBe('【サンプル】感染対策ラウンド報告書');
-    await waitFor(() => expect(trackEvent).toHaveBeenCalledWith('round_export', { method: 'share', sample: true }));
+    await waitFor(() => expect(trackEvent).toHaveBeenCalledWith('round_export', { method: 'share', sample: true, ...IN_NO_SETTINGS }));
   });
 
   it('counts a sample download as a sample export', async () => {
@@ -285,7 +288,7 @@ describe('ReportPreview of the sample round', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Word出力' }));
 
-    expect(trackEvent).toHaveBeenCalledWith('round_export', { method: 'download', sample: true });
+    expect(trackEvent).toHaveBeenCalledWith('round_export', { method: 'download', sample: true, ...IN_NO_SETTINGS });
   });
 
   it('leaves a normal report title unmarked', async () => {
@@ -400,7 +403,7 @@ describe('ReportPreview marking this device as having used rounds', () => {
     const user = renderPreview(true);
 
     await user.click(await screen.findByRole('button', { name: '共有' }));
-    await waitFor(() => expect(trackEvent).toHaveBeenCalledWith('round_export', { method: 'share', sample: true }));
+    await waitFor(() => expect(trackEvent).toHaveBeenCalledWith('round_export', { method: 'share', sample: true, ...IN_NO_SETTINGS }));
 
     expect(localStorage.getItem(ROUND_USED_KEY)).toBeNull();
   });
@@ -423,6 +426,6 @@ describe('ReportPreview marking this device as having used rounds', () => {
     await user.click(await screen.findByRole('button', { name: 'Word出力' }));
 
     expect(saveAs).toHaveBeenCalledTimes(1);
-    expect(trackEvent).toHaveBeenCalledWith('round_export', { method: 'download', sample: false });
+    expect(trackEvent).toHaveBeenCalledWith('round_export', { method: 'download', sample: false, ...IN_NO_SETTINGS });
   });
 });

@@ -6,6 +6,7 @@ import { embedRoundExport } from './roundExportDocx';
 import { trackEvent } from './analytics';
 import { localDateString } from './localDate';
 import { markRoundsUsed } from './roundUsage';
+import { improvementExportParams, type ImprovementExportParams } from './improvementExportParams';
 
 // Variant A 検証中: type を省略しているため一時的に未使用（Variant B/恒久対応で復活）
 // const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -47,6 +48,8 @@ export function canShareFiles(): boolean {
  */
 export function useReportFile(roundData: RoundData, categories: ChecklistCategory[], isSample = false) {
   const [shareFile, setShareFile] = useState<File | null>(null);
+  // The section 4 settings of the round the file was built from, sent with round_export
+  const [fileParams, setFileParams] = useState<ImprovementExportParams | null>(null);
   // 共有に失敗した環境ではダウンロード表示に切り替える
   const [shareFailed, setShareFailed] = useState(false);
   // docx の生成に失敗すると共有も保存もできないため、理由を画面に出す
@@ -67,12 +70,15 @@ export function useReportFile(roundData: RoundData, categories: ChecklistCategor
     // eslint-disable-next-line sonarjs/pseudo-random -- filename suffix only to avoid collisions, not security-sensitive
     const docxFilename = reportFileName(reportDate, Math.random().toString(36).slice(2, 6));
     const roundExport = buildRoundExport(roundData, categories, new Date().toISOString());
+    const params = improvementExportParams(roundData);
 
     buildDocxBlob(roundData, categories, isSample)
       .then((blob) => embedRoundExport(blob, roundExport))
       .then((blob) => {
         // Variant A: type を省略（手動添付と同様に OS が拡張子から MIME を推定させる）
-        if (!cancelled) setShareFile(new File([blob], docxFilename));
+        if (cancelled) return;
+        setShareFile(new File([blob], docxFilename));
+        setFileParams(params);
       })
       .catch((err: unknown) => {
         console.error('DOCX生成エラー:', err);
@@ -94,7 +100,7 @@ export function useReportFile(roundData: RoundData, categories: ChecklistCategor
       files: [shareFile],
     }).then(() => {
       // Count only completed shares, same as main (PR #87): a cancelled share sheet is not an export.
-      trackEvent('round_export', { method: 'share', sample: isSample });
+      trackEvent('round_export', { method: 'share', sample: isSample, ...fileParams });
       setExported(true);
       if (!isSample) markRoundsUsed();
     }).catch((err: unknown) => {
@@ -109,7 +115,7 @@ export function useReportFile(roundData: RoundData, categories: ChecklistCategor
   const handleDownload = () => {
     if (!shareFile) return;
     saveAs(shareFile, shareFile.name);
-    trackEvent('round_export', { method: 'download', sample: isSample });
+    trackEvent('round_export', { method: 'download', sample: isSample, ...fileParams });
     setExported(true);
     if (!isSample) markRoundsUsed();
   };
