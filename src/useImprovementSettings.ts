@@ -24,14 +24,15 @@ export function dueDateFor(round: RoundData, days: number | null, today: Date): 
 /**
  * The edits of the section 4 card of the round in progress: whether it is left out, the ICT's request, the
  * confirmation columns and the "[ n ] 日後" field (which sets this round's due date) are also remembered for the next round, except on the
- * sample; the due date itself is not. Text the field does not accept changes nothing else.
+ * sample; the due date itself is not. Text the field does not accept changes nothing else. Changing the date
+ * refills the field with the new date's days after the round and remembers them like typed days.
  * A change the user makes records improvement_setting_change with the item only, once per item and opened round.
  */
 export function useImprovementSettings(roundData: RoundData, setRoundData: Dispatch<SetStateAction<RoundData>>, isSample: boolean) {
   const [text, setText] = useState(String(DEFAULT_DUE_DAYS));
   // Items already recorded for the round opened last
   const recordedRef = useRef(new Set<SettingItem>());
-  // The days the field last accepted (null: blank), compared instead of the field's text
+  // The days last accepted or remembered (null: blank), from the field or a changed date; compared instead of the field's text
   const acceptedDaysRef = useRef<number | null>(DEFAULT_DUE_DAYS);
   const remember = !isSample;
   // Called from the event handlers, never inside a state updater, so StrictMode cannot send it twice
@@ -56,9 +57,20 @@ export function useImprovementSettings(roundData: RoundData, setRoundData: Dispa
       setRoundData((prev) => setImprovementConfirm(prev, confirm));
       if (remember) rememberImprovementDefault({ confirm });
     },
+    /**
+     * Also refills the days field from the new date and remembers those days, as typing them would; a cleared
+     * date counts as a blank field. A date the days cannot express (not 1-365 days after the round) blanks the
+     * field and leaves the remembered days alone.
+     */
     changeImprovementDueDate: (date: string) => {
       record('due_date', (roundData.improvementDueDate ?? '') !== date);
+      const daysText = dueDaysTextFor(setImprovementDueDate(roundData, date));
+      setText(daysText);
       setRoundData((prev) => setImprovementDueDate(prev, date));
+      if (date && !daysText) return;
+      const days = parseDueDays(daysText) ?? null;
+      acceptedDaysRef.current = days;
+      if (remember) rememberImprovementDefault({ dueDays: days });
     },
     dueDaysText: text,
     /** For a newly opened round: fills the field from its own due date, and lets each item be recorded again. */
