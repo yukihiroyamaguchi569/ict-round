@@ -185,7 +185,7 @@ src/
     PhotoTab.tsx           Photo tab: item-linked and general photos
     PhotoForm.tsx          Add-photo screen: capture / gallery buttons, preview, linked item, comment (logic in usePhotoDraft)
     EvaluationTab.tsx      Overall evaluation free-text input, with the section 4 card below it
-    ImprovementCard.tsx    Section 4 (部署担当者の改善策) card of the evaluation tab: include it in the report or not, and its due date with the "[ n ] 日後" field and 3 / 7 day buttons (aria-pressed) and the ICT's request (IMPROVEMENT_REQUESTS) and the "監査用の確認欄を付ける" checkbox with a note of what it adds and the 見本 button (outside the label) opening ConfirmSampleDialog while included
+    ImprovementCard.tsx    Section 4 (部署担当者の改善策) card of the evaluation tab: include it in the report or not, and its due date with the "[ n ] 日後" field and the ICT's request (IMPROVEMENT_REQUESTS) and the "監査用の確認欄を付ける" checkbox with a note of what it adds and the 見本 button (outside the label) opening ConfirmSampleDialog while included
     ConfirmSampleDialog.tsx  Dialog with the two sample pictures of the confirmation columns (public/sample/confirm-*.png) with captions and alt; rendered into document.body with the rest of the page inert; Escape / close button, focus back to the 見本 button
     LeaveRoundDialog.tsx   Confirm save / discard when leaving a round with unsaved changes (every button disabled while saving)
     WhatsNewDialog.tsx     "What's new" dialog shown on the start screen after an app update

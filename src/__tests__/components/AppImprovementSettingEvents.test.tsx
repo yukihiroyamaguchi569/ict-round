@@ -53,7 +53,7 @@ describe('App improvement_setting_change', () => {
     fireEvent.change(screen.getByLabelText('ICT からの依頼'), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('改善策の提出期限'), { target: { value: '2026-12-26' } });
     fireEvent.change(screen.getByLabelText('改善策の提出期限'), { target: { value: '2026-12-27' } });
-    await user.click(screen.getByRole('button', { name: '3日後' }));
+    fireEvent.change(daysField(), { target: { value: '3' } });
     fireEvent.change(daysField(), { target: { value: '10' } });
     fireEvent.click(screen.getByRole('checkbox', { name: '報告書に入れる' }));
     fireEvent.click(screen.getByRole('checkbox', { name: '報告書に入れる' }));
@@ -69,12 +69,12 @@ describe('App improvement_setting_change', () => {
   it('records the items again in the next round', async () => {
     const { user } = renderApp();
     await openEvaluation(user);
-    await user.click(screen.getByRole('button', { name: '3日後' }));
+    fireEvent.change(daysField(), { target: { value: '3' } });
     await leaveWithoutSaving(user);
 
     // The next round starts at the remembered 3 days, so 7 is a change
     await openEvaluation(user);
-    await user.click(screen.getByRole('button', { name: '7日後' }));
+    fireEvent.change(daysField(), { target: { value: '7' } });
 
     expect(sent()).toEqual([{ item: 'due_days', sample: false }, { item: 'due_days', sample: false }]);
   });
@@ -91,7 +91,7 @@ describe('App improvement_setting_change', () => {
     const { user } = renderApp();
     await openEvaluation(user);
     fireEvent.change(screen.getByLabelText('改善策の提出期限'), { target: { value: '2026-10-09' } });
-    await user.click(screen.getByRole('button', { name: '3日後' }));
+    fireEvent.change(daysField(), { target: { value: '3' } });
 
     expect(sent()).toEqual([{ item: 'due_date', sample: false }, { item: 'due_days', sample: false }]);
   });
@@ -113,10 +113,11 @@ describe('App improvement_setting_change', () => {
     expect(sent()).toEqual([]);
   });
 
-  it('does not record pressing the days already chosen, or setting the same date or request', async () => {
+  it('does not record typing the days already chosen, or setting the same date or request', async () => {
     const { user } = renderApp();
     await openEvaluation(user);
-    await user.click(screen.getByRole('button', { name: '7日後' }));
+    // The field shows 7 already; "07" is the same days
+    fireEvent.change(daysField(), { target: { value: '07' } });
     fireEvent.change(screen.getByLabelText('改善策の提出期限'), { target: { value: '2026-10-13' } });
 
     expect(sent()).toEqual([]);
