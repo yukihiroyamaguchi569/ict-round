@@ -46,15 +46,12 @@ describe('App improvement due days', () => {
     await startRound(user);
     await user.click(tab('総評'));
     expect(daysField()).toHaveValue('7');
-    expect(screen.getByRole('button', { name: '7日後' })).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.change(daysField(), { target: { value: '10' } });
     expect(dueDate()).toHaveValue('2026-10-16');
-    expect(screen.getByRole('button', { name: '7日後' })).toHaveAttribute('aria-pressed', 'false');
-    await user.click(screen.getByRole('button', { name: '3日後' }));
+    fireEvent.change(daysField(), { target: { value: '3' } });
     expect(dueDate()).toHaveValue('2026-10-09');
     expect(daysField()).toHaveValue('3');
-    expect(screen.getByRole('button', { name: '3日後' })).toHaveAttribute('aria-pressed', 'true');
     expect(stored()).toEqual({ dueDays: 3 });
     await leaveWithoutSaving(user);
 
@@ -99,8 +96,6 @@ describe('App improvement due days', () => {
     expect(daysField()).toHaveValue('１４');
     expect(dueDate()).toHaveValue('2026-10-20');
     expect(stored()).toEqual({ dueDays: 14 });
-    fireEvent.change(daysField(), { target: { value: '３' } });
-    expect(screen.getByRole('button', { name: '3日後' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('changing the date itself leaves the days alone', async () => {
@@ -119,17 +114,17 @@ describe('App improvement due days', () => {
     await user.click(screen.getByRole('button', { name: /保存済みラウンドを開く/ }));
     await user.click(screen.getByRole('button', { name: '開く' }));
     await user.click(tab('総評'));
-    await user.click(screen.getByRole('button', { name: '3日後' }));
+    fireEvent.change(daysField(), { target: { value: '3' } });
 
     // savedRound() was held on 2026/10/01
     expect(dueDate()).toHaveValue('2026-10-04');
   });
 
-  it('pressing the button already pressed is no change: no draft is kept', async () => {
+  it('typing the days already set is no change: no draft is kept', async () => {
     const { user } = renderApp();
     await startRound(user);
     await user.click(tab('総評'));
-    await user.click(screen.getByRole('button', { name: '7日後' }));
+    fireEvent.change(daysField(), { target: { value: '07' } });
     // Longer than the draft's write interval
     await new Promise((resolve) => setTimeout(resolve, 800));
 
@@ -172,7 +167,6 @@ describe('App improvement due days', () => {
     await user.click(tab('総評'));
 
     expect(daysField()).toHaveValue('3');
-    expect(screen.getByRole('button', { name: '3日後' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('neither uses nor remembers the days on the sample', async () => {
@@ -185,7 +179,7 @@ describe('App improvement due days', () => {
     expect(dueDate()).toHaveValue('2026-10-13');
     expect(daysField()).toHaveValue('7');
 
-    await user.click(screen.getByRole('button', { name: '3日後' }));
+    fireEvent.change(daysField(), { target: { value: '3' } });
     fireEvent.change(daysField(), { target: { value: '' } });
     expect(stored()).toEqual({ dueDays: 3 });
   });
@@ -197,6 +191,14 @@ describe('App improvement due days', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: '報告書に入れる' }));
 
     expect(screen.queryByLabelText('提出期限をラウンドの何日後にするか')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '3日後' })).not.toBeInTheDocument();
+  });
+
+  it('offers no 3 / 7 day buttons, only the days field', async () => {
+    const { user } = renderApp();
+    await startRound(user);
+    await user.click(tab('総評'));
+
+    expect(daysField()).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /日後/ })).not.toBeInTheDocument();
   });
 });

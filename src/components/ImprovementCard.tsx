@@ -1,7 +1,6 @@
 import { useCallback, useId, useRef, useState } from 'react';
 import type { RoundData } from '../types';
 import { IMPROVEMENT_REQUESTS } from '../roundData';
-import { parseDueDays } from '../improvementDefaults';
 import ConfirmSampleDialog from './ConfirmSampleDialog';
 
 /** Edits of section 4 (部署担当者の改善策) of the round in progress */
@@ -20,8 +19,6 @@ export interface ImprovementEdits {
   changeImprovementDueDays: (text: string) => void;
 }
 
-const DAY_PRESETS = [3, 7];
-
 interface Props {
   roundData: RoundData;
   edits: ImprovementEdits;
@@ -34,7 +31,7 @@ function requestChoices(current?: string): string[] {
   return choices;
 }
 
-/** "[ n ] 日後" and the 3 / 7 day buttons below the due date: how many days after the round it is due */
+/** "[ n ] 日後" below the due date: how many days after the round it is due */
 function DueDaysRow({ id, edits }: { id: string; edits: ImprovementEdits }) {
   return (
     <div className="flex items-center gap-2 mt-2">
@@ -48,17 +45,6 @@ function DueDaysRow({ id, edits }: { id: string; edits: ImprovementEdits }) {
         className="w-16 px-2 py-2 text-base text-center rounded-t border-2 border-line bg-surface text-text focus:border-primary focus:outline-none"
       />
       <span className="text-base text-text">日後</span>
-      {DAY_PRESETS.map((days) => (
-        <button
-          key={days}
-          type="button"
-          aria-pressed={parseDueDays(edits.dueDaysText) === days}
-          onClick={() => edits.changeImprovementDueDays(String(days))}
-          className="h-10 px-3 rounded-t border-2 border-line text-sm font-bold text-text-muted aria-pressed:border-primary aria-pressed:bg-primary-light aria-pressed:text-primary"
-        >
-          {days}日後
-        </button>
-      ))}
     </div>
   );
 }
