@@ -142,6 +142,22 @@ describe('App due date and days linked', () => {
     expect(stored()).toEqual({ dueDays: 3 });
   });
 
+  it('a saved round whose date cannot be read blanks the field, keeps the date and the days remembered', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ dueDays: 3 }));
+    const unreadable = savedRound();
+    unreadable.roundData = { ...unreadable.roundData, startTime: '' };
+    localStorage.setItem(ROUNDS_KEY, JSON.stringify([unreadable]));
+    const { user } = renderApp();
+    await user.click(screen.getByRole('button', { name: /保存済みラウンドを開く/ }));
+    await user.click(screen.getByRole('button', { name: '開く' }));
+    await user.click(tab('総評'));
+    fireEvent.change(dueDate(), { target: { value: '2026-10-20' } });
+
+    expect(daysField()).toHaveValue('');
+    expect(dueDate()).toHaveValue('2026-10-20');
+    expect(stored()).toEqual({ dueDays: 3 });
+  });
+
   it('neither remembers the days nor the date on the sample', async () => {
     const { user } = renderApp();
     await user.click(screen.getByRole('button', { name: /サンプルデータで試す/ }));
