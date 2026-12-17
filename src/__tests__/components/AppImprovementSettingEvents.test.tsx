@@ -87,11 +87,23 @@ describe('App improvement_setting_change', () => {
     expect(sent()).toEqual([{ item: 'due_days', sample: false }]);
   });
 
-  it('records due_days when only the days change, the date having been set to that day already', async () => {
+  it('a change of the date records due_date only, and typing the days it set is no change', async () => {
     const { user } = renderApp();
     await openEvaluation(user);
     fireEvent.change(screen.getByLabelText('改善策の提出期限'), { target: { value: '2026-10-09' } });
-    fireEvent.change(daysField(), { target: { value: '3' } });
+    expect(daysField()).toHaveValue('3');
+    // The field shows 3 already; "03" is the same days
+    fireEvent.change(daysField(), { target: { value: '03' } });
+
+    expect(sent()).toEqual([{ item: 'due_date', sample: false }]);
+  });
+
+  it('records due_days for days typed after a date the days cannot express', async () => {
+    const { user } = renderApp();
+    await openEvaluation(user);
+    // The round's own day: the field goes blank and the remembered 7 days stay
+    fireEvent.change(screen.getByLabelText('改善策の提出期限'), { target: { value: '2026-10-06' } });
+    fireEvent.change(daysField(), { target: { value: '7' } });
 
     expect(sent()).toEqual([{ item: 'due_date', sample: false }, { item: 'due_days', sample: false }]);
   });

@@ -98,16 +98,6 @@ describe('App improvement due days', () => {
     expect(stored()).toEqual({ dueDays: 14 });
   });
 
-  it('changing the date itself leaves the days alone', async () => {
-    const { user } = renderApp();
-    await startRound(user);
-    await user.click(tab('総評'));
-    fireEvent.change(dueDate(), { target: { value: '2026-12-26' } });
-
-    expect(daysField()).toHaveValue('7');
-    expect(localStorage.getItem(KEY)).toBeNull();
-  });
-
   it('counts from a saved round\'s own date, not today', async () => {
     localStorage.setItem(ROUNDS_KEY, JSON.stringify([savedRound()]));
     const { user } = renderApp();
