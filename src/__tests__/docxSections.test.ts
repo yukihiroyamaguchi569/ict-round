@@ -184,7 +184,7 @@ describe('buildChecklistSection', () => {
 
   it('評価の説明を表と同じページに置く（keepNext）', async () => {
     const xml = await toXml(buildChecklistSection(round, CATEGORIES, CLR));
-    const legend = /<w:p>(?:(?!<\/w:p>).)*?評価　A：(?:(?!<\/w:p>).)*<\/w:p>/.exec(xml)?.[0] ?? '';
+    const legend = xml.split('</w:p>').find((p) => p.includes(RATING_LEGEND)) ?? '';
 
     expect(legend).toContain('<w:keepNext/>');
   });
