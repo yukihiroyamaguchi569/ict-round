@@ -99,6 +99,14 @@ describe('buildMergedDocxBlob', () => {
     expect(xml.indexOf('チェックリスト（部署別）')).toBeLessThan(xml.indexOf(RATING_LEGEND));
   });
 
+  it('評価の説明とカテゴリの見出しを次の表と同じページに置く（keepNext）', async () => {
+    const xml = await readDocumentXml(await buildMergedDocxBlob(mergeRounds([makeExport('3階東病棟', 'A')])));
+    const paragraphOf = (text: string) => [...xml.matchAll(/<w:p(?:\s[^>]*)?>(.*?)<\/w:p>/g)].find(([p]) => p.includes(text))?.[0] ?? '';
+
+    expect(paragraphOf(RATING_LEGEND)).toContain('<w:keepNext/>');
+    expect(paragraphOf('【手指衛生】')).toContain('<w:keepNext/>');
+  });
+
   it('本文の文字列はすべて w:t の中に置き、要素の間に地の文字列を残さない', async () => {
     const merged = mergeRounds([makeExport('3階東病棟', 'A'), makeExport('4階西病棟', 'C')]);
 
