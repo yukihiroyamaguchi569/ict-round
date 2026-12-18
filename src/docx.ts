@@ -15,6 +15,19 @@ export const RATING_HEX: Record<string, string> = {
   C: 'DC2626',
 };
 
+/** What A / B / C mean, shown once before the rating table of every report (the user guide's 3.3 wording) */
+export const RATING_LEGEND = '評価　A：適切・問題なし　B：概ね良好・改善余地あり　C：要改善';
+
+/** RATING_LEGEND as a small right-aligned line kept with the table below it */
+export function ratingLegendParagraph(clr: DocxColors): Paragraph {
+  return new Paragraph({
+    alignment: AlignmentType.RIGHT,
+    keepNext: true,
+    spacing: { after: 80 },
+    children: [new TextRun({ text: RATING_LEGEND, size: 18, color: clr.textMuted })],
+  });
+}
+
 /** Report heading; the sample report is marked so it is never mistaken for a real one. */
 export function reportTitle(isSample: boolean): string {
   return `${isSample ? '【サンプル】' : ''}感染対策ラウンド報告書`;
@@ -280,6 +293,7 @@ export function buildChecklistSection(roundData: RoundData, categories: Checklis
   );
   return [
     sectionHeading('1', 'チェックリスト', clr),
+    ratingLegendParagraph(clr),
     new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, columnWidths: widths, rows: [header, ...rows] }),
     new Paragraph({ spacing: { after: 160 }, children: [] }),
   ];

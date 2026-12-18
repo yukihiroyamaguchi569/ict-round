@@ -4,7 +4,7 @@ import {
   ShadingType, TableLayoutType, PageOrientation,
 } from 'docx';
 import {
-  RATING_HEX, getDocxColors, buildPhotoTables, collectPhotoEntries,
+  RATING_HEX, getDocxColors, buildPhotoTables, collectPhotoEntries, ratingLegendParagraph,
   type DocxColors,
 } from '../docx';
 import type { ChecklistCategory } from '../types';
@@ -135,8 +135,11 @@ function buildCategoryTable(cat: ChecklistCategory, columns: DeptColumn[], clr: 
 function buildChecklistSection(merged: MergeResult, clr: DocxColors): (Paragraph | Table)[] {
   return [
     sectionHeading('1', 'チェックリスト（部署別）', clr),
+    ratingLegendParagraph(clr),
     ...merged.categories.filter((cat) => cat.items.length > 0).flatMap((cat) => [
+      // Kept with its table, so the legend above the first one is never left alone at a page end
       new Paragraph({
+        keepNext: true,
         spacing: { before: 160, after: 80 },
         children: [new TextRun({ text: `【${cat.category}】`, bold: true, size: 22, color: clr.primary })],
       }),
