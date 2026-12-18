@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import ReportDocument from '../../components/ReportDocument';
+import { RATING_LEGEND } from '../../docx';
 import type { ChecklistCategory, RoundData } from '../../types';
 
 const categories: ChecklistCategory[] = [
@@ -31,6 +32,17 @@ function checklistTable() {
 }
 
 describe('ReportDocument confirmation columns', () => {
+  it.each([false, true])('評価 A / B / C の説明を、チェックリストの見出しと表のあいだに 1 回だけ出す（確認欄 %s）', (confirm) => {
+    render(<ReportDocument roundData={{ ...roundData, improvementConfirm: confirm }} categories={categories} />);
+
+    const legends = screen.getAllByText(RATING_LEGEND, { normalizer: (t) => t });
+    expect(legends).toHaveLength(1);
+    const heading = screen.getByRole('heading', { name: /^1\s*チェックリスト$/ });
+    const table = screen.getAllByRole('table')[0];
+    expect(heading.compareDocumentPosition(legends[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(legends[0].compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('はじめ（確認欄オフ）は今までと同じ 3 列の表にする', () => {
     render(<ReportDocument roundData={roundData} categories={categories} />);
 

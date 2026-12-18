@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { saveAs } from 'file-saver';
 import MergeApp from '../../merge/MergeApp';
+import { RATING_LEGEND } from '../../docx';
 import { buildMergedDocxBlob } from '../../merge/mergedDocx';
 import { loadRoundFile } from '../../merge/loadRoundFile';
 import { makeEmptyDocx, makeRoundDocxFile } from '../fixtures/roundDocx';
@@ -95,6 +96,21 @@ describe('MergeApp', () => {
     expect(ratingsOf('ゴミ箱に蓋がある')).toEqual(['—', 'A']);
     expect(screen.queryByText('確認してください')).not.toBeInTheDocument();
     expect(screen.queryByText('読み込めなかったファイル')).not.toBeInTheDocument();
+  });
+
+  it('explains A / B / C once, between the preview heading and the table', async () => {
+    const { fileInput, user } = setup();
+    await user.upload(fileInput, [
+      await makeRoundDocxFile('3east.docx', { wardName: '3階東病棟', inspectorName: '田中', ratings: { h1: 'A' } }),
+    ]);
+    await findLoadedList(1);
+
+    const legends = screen.getAllByText(RATING_LEGEND, { normalizer: (t) => t });
+    expect(legends).toHaveLength(1);
+    const heading = screen.getByRole('heading', { name: '統合結果のプレビュー' });
+    const table = screen.getByRole('table');
+    expect(heading.compareDocumentPosition(legends[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(legends[0].compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('merges reports of the same ward into one column and warns about split ratings', async () => {

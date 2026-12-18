@@ -4,7 +4,7 @@ import {
   ShadingType, TableLayoutType, PageOrientation,
 } from 'docx';
 import {
-  RATING_HEX, getDocxColors, buildPhotoTables, collectPhotoEntries,
+  RATING_HEX, getDocxColors, buildPhotoTables, collectPhotoEntries, ratingLegendParagraph,
   type DocxColors,
 } from '../docx';
 import type { ChecklistCategory } from '../types';
@@ -135,6 +135,7 @@ function buildCategoryTable(cat: ChecklistCategory, columns: DeptColumn[], clr: 
 function buildChecklistSection(merged: MergeResult, clr: DocxColors): (Paragraph | Table)[] {
   return [
     sectionHeading('1', 'チェックリスト（部署別）', clr),
+    ratingLegendParagraph(clr),
     ...merged.categories.filter((cat) => cat.items.length > 0).flatMap((cat) => [
       new Paragraph({
         spacing: { before: 160, after: 80 },

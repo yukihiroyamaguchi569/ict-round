@@ -1,5 +1,5 @@
 import type { Rating } from '../types';
-import { RATING_HEX } from '../docx';
+import { RATING_HEX, RATING_LEGEND } from '../docx';
 import { itemRowKey, type MergeResult } from './mergeRounds';
 
 /** Why the last export failed, shown under the export button; nothing while there is no failure */
@@ -88,6 +88,7 @@ export default function MergePreview({ merged, building, exportError, onExport }
       </div>
       <ExportError message={exportError} />
 
+      <p className="text-[11px] text-text-muted text-right mb-1.5">{RATING_LEGEND}</p>
       <div className="overflow-x-auto">
         <MergedRatingTable merged={merged} />
       </div>

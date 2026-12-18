@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import type { RoundData, ChecklistCategory } from '../types';
 import { findItemById } from '../checklistData';
-import { RATING_HEX, reportTitle, improvementNote, roundDateLabel, CONFIRM_DATE_BLANK } from '../docx';
+import { RATING_HEX, RATING_LEGEND, reportTitle, improvementNote, roundDateLabel, CONFIRM_DATE_BLANK } from '../docx';
 import { reportHasConfirm } from '../roundData';
 import { CONFIRM_TABLE_HEADINGS, CONFIRM_ROWS } from '../docxConfirm';
 
@@ -29,6 +29,7 @@ function ReportChecklist({ roundData, categories }: Props) {
         <span className="w-6 h-6 rounded-lg bg-primary text-white text-xs font-extrabold flex items-center justify-center" style={{ boxShadow: 'var(--t-btn-glow)' }}>1</span>
         チェックリスト
       </h2>
+      <p className="text-[11px] text-text-muted text-right mb-1.5">{RATING_LEGEND}</p>
       <table className="w-full text-xs border-collapse rounded-t overflow-hidden">
         <thead>
           <tr className="bg-white">

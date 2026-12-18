@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { buildMergedDocxBlob } from '../merge/mergedDocx';
+import { RATING_LEGEND } from '../docx';
 import { CONTENT_W, READABLE_DEPT_MAX } from '../merge/mergedTableWidths';
 import { mergeRounds } from '../merge/mergeRounds';
 import type { ChecklistCategory, Rating, RoundExport } from '../types';
@@ -82,6 +83,20 @@ describe('buildMergedDocxBlob', () => {
     ]);
     expect(allTexts(xml)).toContain('3階東病棟の所見');
     expect(allTexts(xml)).toContain('4階西病棟の所見');
+  });
+
+  it('評価の説明は、カテゴリごとに表が分かれても、最初の表の前に 1 回だけ出す', async () => {
+    const ENV: ChecklistCategory = {
+      category: '環境',
+      items: [{ id: 'env-1', category: '環境', description: 'ゴミ箱に蓋がある' }],
+    };
+    const merged = mergeRounds([makeExport('3階東病棟', 'A', [HYGIENE, ENV]), makeExport('4階西病棟', 'C', [HYGIENE, ENV])]);
+    const xml = await readDocumentXml(await buildMergedDocxBlob(merged));
+
+    expect(xml.split(RATING_LEGEND)).toHaveLength(2);
+    expect(xml.match(/<w:tbl>/g)).toHaveLength(2);
+    expect(xml.indexOf(RATING_LEGEND)).toBeLessThan(xml.indexOf('<w:tbl>'));
+    expect(xml.indexOf('チェックリスト（部署別）')).toBeLessThan(xml.indexOf(RATING_LEGEND));
   });
 
   it('本文の文字列はすべて w:t の中に置き、要素の間に地の文字列を残さない', async () => {
