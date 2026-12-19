@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { SheetData } from 'read-excel-file/browser';
-import { parseXlsx, readChecklistFile, ChecklistImportError } from '../checklistImport';
+import { parseXlsx, readChecklistFile, ChecklistImportError, checklistImportFailureReason } from '../checklistImport';
 
 // The real reader by default; individual tests can make it fail or feed rows directly.
 const readSheetMock = vi.hoisted(() => vi.fn<(input: ArrayBuffer) => Promise<SheetData>>());
@@ -69,5 +69,19 @@ describe('checklist import failures', () => {
   it('passes the failure on through readChecklistFile', async () => {
     expect(await failureOf(readChecklistFile(new File(['abc'], 'a.xlsx'), 'xlsx'))).toEqual(['not_xlsx', NOT_XLSX]);
     expect(await failureOf(readChecklistFile(new File(['abc'], 'a.csv'), 'csv'))).toEqual(['no_rows', NO_ROWS]);
+  });
+});
+
+describe('checklistImportFailureReason', () => {
+  it.each(['no_rows', 'not_xlsx', 'old_or_locked', 'unreadable'] as const)('passes on the failure %s', (failure) => {
+    expect(checklistImportFailureReason(new ChecklistImportError(failure))).toBe(failure);
+  });
+
+  it.each([
+    ['an Error from the browser', new Error('NotReadableError: The requested file could not be read')],
+    ['a value that is not an Error', 'boom'],
+    ['an Error carrying a failure-like field', Object.assign(new Error('x'), { failure: 'no_rows' })],
+  ])('reads %s as other', (_label, err) => {
+    expect(checklistImportFailureReason(err)).toBe('other');
   });
 });

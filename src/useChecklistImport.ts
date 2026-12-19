@@ -4,6 +4,7 @@ import {
   ChecklistImportError,
   buildImportedChecklist,
   checklistFileType,
+  checklistImportFailureReason,
   checklistNameFromCsv,
   readChecklistFile,
   type ChecklistFileType,
@@ -47,7 +48,7 @@ export function useChecklistImport(onSave: (checklist: SavedChecklist) => void) 
         current.autoFilled || !current.value.trim() ? { value: sentName, autoFilled: sentName !== '' } : current
       );
     } catch (err) {
-      trackEvent('checklist_import_error', { file_type: type });
+      trackEvent('checklist_import_error', { file_type: type, reason: checklistImportFailureReason(err) });
       setError(err instanceof ChecklistImportError ? err.message : READ_FAILED_MESSAGE);
     } finally {
       setLoading(false);
