@@ -29,6 +29,11 @@ export class ChecklistImportError extends Error {
   }
 }
 
+/** The reason checklist_import_error sends: the failure told apart here, or 'other' for any other throw (the file itself unreadable, the reader not loaded) */
+export function checklistImportFailureReason(err: unknown): ChecklistImportFailure | 'other' {
+  return err instanceof ChecklistImportError ? err.failure : 'other';
+}
+
 /** First bytes of a ZIP file (= .xlsx). */
 const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04];
 /** First bytes of an OLE compound file: a legacy .xls, and also a password-protected .xlsx. */

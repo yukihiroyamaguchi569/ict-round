@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import JSZip from 'jszip';
 import ChecklistImportDialog from '../../components/ChecklistImportDialog';
 import { trackEvent } from '../../analytics';
 
@@ -15,6 +16,17 @@ const READ_FAILED = 'ファイルを読み込めませんでした。もう一�
 function fixtureFile(name: string) {
   const bytes = readFileSync(resolve(process.cwd(), 'src/__tests__/fixtures', name));
   return new File([bytes], name, { type: XLSX_TYPE });
+}
+
+/** A real .xlsx whose first sheet has no rows: the normal fixture with its sheet data emptied */
+async function emptySheetXlsx(name: string): Promise<File> {
+  const zip = await JSZip.loadAsync(readFileSync(resolve(process.cwd(), 'src/__tests__/fixtures/checklist-normal.xlsx')));
+  const sheet = 'xl/worksheets/sheet1.xml';
+  const part = zip.file(sheet);
+  if (!part) throw new Error(`${sheet} not found`);
+  const xml = await part.async('string');
+  zip.file(sheet, xml.replace(/<sheetData>.*<\/sheetData>/s, '<sheetData/>'));
+  return new File([await zip.generateAsync({ type: 'arraybuffer' })], name);
 }
 
 function setup() {
@@ -75,7 +87,7 @@ describe('ChecklistImportDialog: reading files', () => {
     const { fileInput, user } = setup();
     await user.upload(fileInput, new File([''], 'empty.csv', { type: 'text/csv' }));
     await screen.findByRole('alert');
-    expect(trackEvent).toHaveBeenLastCalledWith('checklist_import_error', { file_type: 'csv' });
+    expect(trackEvent).toHaveBeenLastCalledWith('checklist_import_error', { file_type: 'csv', reason: 'no_rows' });
     expect(trackEvent).not.toHaveBeenCalledWith('checklist_import_success', expect.anything());
   });
 
@@ -83,7 +95,37 @@ describe('ChecklistImportDialog: reading files', () => {
     const { fileInput, user } = setup();
     await user.upload(fileInput, new File(['not a zip'], 'broken.xlsx', { type: XLSX_TYPE }));
     await screen.findByRole('alert');
-    expect(trackEvent).toHaveBeenLastCalledWith('checklist_import_error', { file_type: 'xlsx' });
+    expect(trackEvent).toHaveBeenLastCalledWith('checklist_import_error', { file_type: 'xlsx', reason: 'not_xlsx' });
+  });
+
+  // toHaveBeenLastCalledWith compares the whole object, so no parameter beyond file_type and reason is sent
+  it.each([
+    ['no_rows', 'empty.csv', ['']],
+    ['no_rows', 'empty-sheet.xlsx', null],
+    ['not_xlsx', 'text.xlsx', ['category,description']],
+    ['old_or_locked', 'old.xlsx', [new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0, 0, 0])]],
+    ['unreadable', 'broken-zip.xlsx', [new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4, 5, 6, 7, 8])]],
+  ] as const)('records the reason %s of a failed read (%s)', async (reason, name, parts) => {
+    const { fileInput } = setup();
+    const file = parts ? new File([...parts], name) : await emptySheetXlsx(name);
+    // user.upload honours the accept attribute, so bypass it as a file manager could
+    fireEvent.change(fileInput, { target: { files: [file] } });
+    await screen.findByRole('alert');
+
+    expect(trackEvent).toHaveBeenLastCalledWith('checklist_import_error', {
+      file_type: name.endsWith('.xlsx') ? 'xlsx' : 'csv',
+      reason,
+    });
+  });
+
+  it('records no checklist_import_error for a file read without trouble', async () => {
+    const { fileInput, user } = setup();
+    await user.upload(fileInput, new File([VALID_CSV], 'good.csv', { type: 'text/csv' }));
+    await screen.findByText('2カテゴリ・2項目');
+    await user.click(saveButton());
+
+    expect(trackEvent).not.toHaveBeenCalledWith('checklist_import_error', expect.anything());
+    expect(trackEvent).toHaveBeenLastCalledWith('checklist_import_success', { file_type: 'csv' });
   });
 
   it('shows 読み込み中 while the file is being read and the file name right away', async () => {
@@ -125,7 +167,10 @@ describe('ChecklistImportDialog: reading files', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(READ_FAILED);
     expect(alert).not.toHaveTextContent(/requested|NotReadable/);
-    expect(trackEvent).toHaveBeenLastCalledWith('checklist_import_error', { file_type: name.endsWith('.xlsx') ? 'xlsx' : 'csv' });
+    expect(trackEvent).toHaveBeenLastCalledWith('checklist_import_error', {
+      file_type: name.endsWith('.xlsx') ? 'xlsx' : 'csv',
+      reason: 'other',
+    });
     await user.click(saveButton());
     expect(onSave).not.toHaveBeenCalled();
   });
