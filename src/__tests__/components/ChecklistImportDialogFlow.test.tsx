@@ -10,6 +10,7 @@ vi.mock('../../analytics', () => ({ trackEvent: vi.fn() }));
 
 const VALID_CSV = '手指衛生,手指消毒剤が配置されている\n個人防護具,手袋が適切に廃棄されている';
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const READ_FAILED = 'ファイルを読み込めませんでした。もう一度選んでください。';
 
 function fixtureFile(name: string) {
   const bytes = readFileSync(resolve(process.cwd(), 'src/__tests__/fixtures', name));
@@ -106,7 +107,25 @@ describe('ChecklistImportDialog: reading files', () => {
     const file = new File([VALID_CSV], 'odd.csv', { type: 'text/csv' });
     vi.spyOn(file, 'text').mockRejectedValue('boom');
     await user.upload(fileInput, file);
-    expect(await screen.findByRole('alert')).toHaveTextContent('読み込みに失敗しました');
+    expect(await screen.findByRole('alert')).toHaveTextContent(READ_FAILED);
+    await user.click(saveButton());
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a CSV whose text cannot be read', 'odd.csv', 'text'],
+    ['an .xlsx whose bytes cannot be read', 'odd.xlsx', 'arrayBuffer'],
+  ] as const)('shows the Japanese message, never the browser\'s English one, for %s', async (_label, name, method) => {
+    const { onSave, fileInput, user } = setup();
+    const file = new File([VALID_CSV], name);
+    vi.spyOn(file, method).mockRejectedValue(new Error('NotReadableError: The requested file could not be read'));
+    // user.upload honours the accept attribute, so bypass it as a file manager could
+    fireEvent.change(fileInput, { target: { files: [file] } });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(READ_FAILED);
+    expect(alert).not.toHaveTextContent(/requested|NotReadable/);
+    expect(trackEvent).toHaveBeenLastCalledWith('checklist_import_error', { file_type: name.endsWith('.xlsx') ? 'xlsx' : 'csv' });
     await user.click(saveButton());
     expect(onSave).not.toHaveBeenCalled();
   });

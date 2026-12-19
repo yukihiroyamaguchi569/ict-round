@@ -3,6 +3,13 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ChecklistImportDialog from '../../components/ChecklistImportDialog';
 
+const NO_ROWS = '取り込める行がありませんでした。A列にカテゴリ名、B列に点検項目を入れてください。「テンプレートをダウンロード」のファイルが見本になります。';
+
+/** The message without the app's own Latin words, so any English left over from a library shows up */
+function withoutAppWords(text: string | null): string {
+  return (text ?? '').replace(/Excel|Numbers|xlsx|xls/g, '');
+}
+
 const VALID_CSV = [
   'category,description',
   '手指衛生,手指消毒剤が配置されている',
@@ -65,7 +72,7 @@ describe('ChecklistImportDialog', () => {
     const { onSave, fileInput, user } = setup();
     await user.upload(fileInput, new File(['only-one-column\nanother'], 'bad.csv', { type: 'text/csv' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/有効な行が見つかりません/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(NO_ROWS);
     expect(screen.queryByText('プレビュー')).not.toBeInTheDocument();
     expect(saveButton()).toBeDisabled();
     await user.click(saveButton());
@@ -76,7 +83,7 @@ describe('ChecklistImportDialog', () => {
     const { onSave, fileInput, user } = setup();
     await user.upload(fileInput, new File([''], 'empty.csv', { type: 'text/csv' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(/有効な行が見つかりません/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(NO_ROWS);
     expect(saveButton()).toBeDisabled();
     await user.click(saveButton());
     expect(onSave).not.toHaveBeenCalled();
@@ -91,13 +98,28 @@ describe('ChecklistImportDialog', () => {
       }),
     );
 
-    // The error text comes from read-excel-file, so only check that an error is shown
-    expect(await screen.findByRole('alert')).not.toBeEmptyDOMElement();
+    // Text saved as .xlsx: the Japanese message of not_xlsx, never the reader's English one
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Excel（.xlsx）として読めませんでした。');
+    expect(withoutAppWords(alert.textContent)).not.toMatch(/[A-Za-z]/);
     expect(screen.queryByText('読み込み中...')).not.toBeInTheDocument();
     expect(screen.queryByText('プレビュー')).not.toBeInTheDocument();
     expect(saveButton()).toBeDisabled();
     await user.click(saveButton());
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('shows the Japanese message of a legacy .xls (or password-protected) file, without English', async () => {
+    const { fileInput, user } = setup();
+    const ole = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0, 0, 0]);
+    await user.upload(
+      fileInput,
+      new File([ole], 'old.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+    );
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('古い形式のExcel（.xls）か、パスワード付きのファイルのようです。');
+    expect(withoutAppWords(alert.textContent)).not.toMatch(/[A-Za-z]/);
   });
 
   it('clears a previous preview when a bad file is loaded next', async () => {
@@ -106,7 +128,7 @@ describe('ChecklistImportDialog', () => {
     await screen.findByText('2カテゴリ・3項目');
 
     await user.upload(fileInput, new File([''], 'empty.csv', { type: 'text/csv' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/有効な行が見つかりません/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(NO_ROWS);
     expect(screen.queryByText('2カテゴリ・3項目')).not.toBeInTheDocument();
     expect(saveButton()).toBeDisabled();
     await user.click(saveButton());

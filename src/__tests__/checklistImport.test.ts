@@ -19,6 +19,13 @@ vi.mock('read-excel-file/browser', () => ({ readSheet: readSheetMock }));
 const { readSheet: actualReadSheet } =
   await vi.importActual<typeof import('read-excel-file/browser')>('read-excel-file/browser');
 
+/** Bytes starting with the ZIP signature, so parseXlsx hands them to the (mocked) reader. */
+function zipHead(): ArrayBuffer {
+  return new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0]).buffer;
+}
+
+const NO_ROWS = '取り込める行がありませんでした。A列にカテゴリ名、B列に点検項目を入れてください。「テンプレートをダウンロード」のファイルが見本になります。';
+
 beforeEach(() => {
   // Reset drops any queued mockResolvedValueOnce so it cannot leak into the next test.
   readSheetMock.mockReset();
@@ -118,10 +125,11 @@ describe('parseCsv', () => {
     expect(result[0].items).toHaveLength(1);
   });
 
-  it('有効な行が1つも無ければエラーを投げる', () => {
+  it('有効な行が1つも無ければ no_rows のエラーを投げる', () => {
     // The message is shown as-is in the import dialog.
-    expect(() => parseCsv('')).toThrow('有効な行が見つかりません');
-    expect(() => parseCsv('列が1つだけ')).toThrow('有効な行が見つかりません');
+    expect(() => parseCsv('')).toThrow(NO_ROWS);
+    expect(() => parseCsv('列が1つだけ')).toThrow(NO_ROWS);
+    expect(() => parseCsv('手指衛生,\n,項目1')).toThrow(expect.objectContaining({ failure: 'no_rows' }));
   });
 });
 
@@ -244,7 +252,7 @@ describe('parseXlsx', () => {
       [' category ', 'description'],
       ['手指衛生', '項目1'],
     ]);
-    const result = await parseXlsx(new ArrayBuffer(0));
+    const result = await parseXlsx(zipHead());
     expect(result.map((c) => c.category)).toEqual(['手指衛生']);
   });
 
@@ -254,7 +262,7 @@ describe('parseXlsx', () => {
       ['手指衛生', '項目1'],
       ['Category', '項目2'],
     ]);
-    const result = await parseXlsx(new ArrayBuffer(0));
+    const result = await parseXlsx(zipHead());
     expect(result.map((c) => c.category)).toEqual(['手指衛生', 'Category']);
   });
 
@@ -267,7 +275,7 @@ describe('parseXlsx', () => {
       ['Category', 'Description'],
       ['手指衛生', '項目1'],
     ]);
-    const result = await parseXlsx(new ArrayBuffer(0));
+    const result = await parseXlsx(zipHead());
     expect(result.map((c) => c.category)).toEqual(['手指衛生']);
     expect(result[0].items.map((i) => i.description)).toEqual(['項目1']);
   });
@@ -279,7 +287,7 @@ describe('parseXlsx', () => {
       ['category', 'description'],
       ['手指衛生', '項目1'],
     ]);
-    const result = await parseXlsx(new ArrayBuffer(0));
+    const result = await parseXlsx(zipHead());
     expect(result.map((c) => c.category)).toEqual(['手指衛生']);
   });
 
@@ -290,7 +298,7 @@ describe('parseXlsx', () => {
       ['手指衛生', '項目1'],
       ['category', '項目2'],
     ]);
-    const result = await parseXlsx(new ArrayBuffer(0));
+    const result = await parseXlsx(zipHead());
     expect(result.map((c) => c.category)).toEqual(['手指衛生', 'category']);
   });
 
@@ -299,7 +307,7 @@ describe('parseXlsx', () => {
       ['Hand Hygiene', '項目1'],
       ['hand  hygiene', '項目2'],
     ]);
-    const result = await parseXlsx(new ArrayBuffer(0));
+    const result = await parseXlsx(zipHead());
     expect(result.flatMap((c) => c.items.map((i) => i.id))).toEqual(['hand-hygiene-1', 'hand-hygiene~2-1']);
   });
 
@@ -334,7 +342,7 @@ describe('checklistFileType', () => {
 describe('readChecklistFile', () => {
   it('reads an xlsx file through the spreadsheet reader', async () => {
     readSheetMock.mockResolvedValueOnce([['手指衛生', '項目1']]);
-    const file = new File(['ignored'], 'a.xlsx');
+    const file = new File([zipHead()], 'a.xlsx');
     const result = await readChecklistFile(file, 'xlsx');
     expect(result.map((c) => c.category)).toEqual(['手指衛生']);
     expect(readSheetMock).toHaveBeenCalledTimes(1);
@@ -353,7 +361,7 @@ describe('readChecklistFile', () => {
   });
 
   it('passes on a parse failure', async () => {
-    await expect(readChecklistFile(new File([''], 'a.csv'), 'csv')).rejects.toThrow('有効な行が見つかりません');
+    await expect(readChecklistFile(new File([''], 'a.csv'), 'csv')).rejects.toThrow(NO_ROWS);
   });
 });
 
@@ -451,7 +459,7 @@ describe('a category named category right after the header', () => {
       ['category', '項目1'],
       ['手指衛生', '項目2'],
     ]);
-    const result = await parseXlsx(new ArrayBuffer(0));
+    const result = await parseXlsx(zipHead());
     expect(result.map((c) => c.category)).toEqual(['category', '手指衛生']);
     expect(result[0].items.map((i) => i.description)).toEqual(['項目1']);
   });
