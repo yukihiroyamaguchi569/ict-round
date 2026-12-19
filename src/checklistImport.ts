@@ -1,6 +1,50 @@
 import type { ChecklistCategory, SavedChecklist } from './types';
 import { CHECKLIST_NAME_LABEL } from './checklistExport';
 
+/**
+ * Why a checklist file could not be imported. Every import failure is told apart here, once, by what the
+ * file holds (never by a library's message), so the screen can say in Japanese what happened and what to do.
+ */
+export type ChecklistImportFailure = 'no_rows' | 'not_xlsx' | 'old_or_locked' | 'unreadable';
+
+const IMPORT_FAILURE_MESSAGES: Record<ChecklistImportFailure, string> = {
+  no_rows:
+    '取り込める行がありませんでした。A列にカテゴリ名、B列に点検項目を入れてください。「テンプレートをダウンロード」のファイルが見本になります。',
+  old_or_locked:
+    '古い形式のExcel（.xls）か、パスワード付きのファイルのようです。パスワードを外し、Excel（.xlsx）の形式で保存し直してから、もう一度選んでください。',
+  not_xlsx:
+    'Excel（.xlsx）として読めませんでした。ExcelやNumbersで開き、Excel（.xlsx）の形式で保存し直してから、もう一度選んでください。',
+  unreadable:
+    'ファイルを読み込めませんでした。Excelで開けるか確かめ、Excel（.xlsx）の形式で保存し直してから、もう一度選んでください。',
+};
+
+/** An import failure; its message is the one shown on the screen. */
+export class ChecklistImportError extends Error {
+  readonly failure: ChecklistImportFailure;
+
+  constructor(failure: ChecklistImportFailure) {
+    super(IMPORT_FAILURE_MESSAGES[failure]);
+    this.name = 'ChecklistImportError';
+    this.failure = failure;
+  }
+}
+
+/** First bytes of a ZIP file (= .xlsx). */
+const ZIP_SIGNATURE = [0x50, 0x4b, 0x03, 0x04];
+/** First bytes of an OLE compound file: a legacy .xls, and also a password-protected .xlsx. */
+const OLE_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+
+function startsWith(head: Uint8Array, signature: number[]): boolean {
+  return signature.every((byte, i) => head[i] === byte);
+}
+
+/** Why the bytes of a chosen .xlsx cannot be one, before the spreadsheet reader sees them; null when they look like a ZIP. */
+function xlsxSignatureFailure(buf: ArrayBuffer): ChecklistImportFailure | null {
+  const head = new Uint8Array(buf, 0, Math.min(buf.byteLength, OLE_SIGNATURE.length));
+  if (startsWith(head, ZIP_SIGNATURE)) return null;
+  return startsWith(head, OLE_SIGNATURE) ? 'old_or_locked' : 'not_xlsx';
+}
+
 function slugify(text: string): string {
   return text
     .toLowerCase()
@@ -52,7 +96,7 @@ function buildCategories(rows: [string, string][]): ChecklistCategory[] {
     });
   }
 
-  if (map.size === 0) throw new Error('有効な行が見つかりません。category と description の2列が必要です。');
+  if (map.size === 0) throw new ChecklistImportError('no_rows');
   return Array.from(map.values());
 }
 
@@ -134,9 +178,14 @@ export function checklistNameFromCsv(text: string): string {
 }
 
 export async function parseXlsx(buf: ArrayBuffer): Promise<ChecklistCategory[]> {
+  const signatureFailure = xlsxSignatureFailure(buf);
+  if (signatureFailure) throw new ChecklistImportError(signatureFailure);
   const { readSheet } = await import('read-excel-file/browser');
   // 先頭シートを行の配列として読む。セルは string | number | boolean | Date で返る。
-  const raw = await readSheet(buf);
+  // A ZIP the reader cannot make sense of is 'unreadable'; the reader's own (English) message is never shown.
+  const raw = await readSheet(buf).catch(() => {
+    throw new ChecklistImportError('unreadable');
+  });
 
   const rows: [string, string][] = [];
   let headerSkipped = false;
