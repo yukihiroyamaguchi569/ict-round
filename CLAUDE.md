@@ -111,7 +111,7 @@ src/
   App.tsx                  Shows the screen useRoundFlow picks (start / saved-rounds / round in progress) with its props, including the unfinished round's dialog; the "what's new" from useWhatsNew; wraps ThemeProvider / IconProvider
   types.ts                 Shared types: Rating, checklist definitions, Photo, RoundData, SavedRound, RoundExport
   checklistData.ts         Built-in default checklist (CHECKLIST_CATEGORIES) and item lookup helpers
-  checklistImport.ts       Parses user checklists from CSV / .xlsx; file type by extension, the name from a sent CSV's name row, default name, SavedChecklist building; ChecklistImportError tells every import failure apart in one place (no_rows / not_xlsx / old_or_locked / unreadable, .xlsx by its first bytes before the reader) with the Japanese message shown
+  checklistImport.ts       Parses user checklists from CSV / .xlsx; file type by extension, the name from a sent CSV's name row, default name, SavedChecklist building; ChecklistImportError tells every import failure apart in one place (no_rows / not_xlsx / old_or_locked / unreadable, .xlsx by its first bytes before the reader) with the Japanese message shown; checklistImportFailureReason: the reason checklist_import_error sends (the failure, or other)
   checklistExport.ts       checklistToCsv: a checklist as the CSV sent to another device (BOM, name row, header, one row per item); checklistFileName (ASCII only)
   checklistSend.ts         sendChecklist: the CSV file to the OS share sheet without an await (download when sharing is unavailable or fails other than a cancel), checklist_send event with the method only
   checklistEditor.ts       Editor draft model and conversion of a draft into a new checklist (validation, item IDs)
@@ -159,7 +159,7 @@ src/
   useAppShare.ts           Hook for the "introduce to a colleague" dialog: open / close, copy the link, the OS share sheet, and the app_share events
   useWhatsNew.ts           Hook fetching unseen release notes once at launch and recording them as seen on close
   usePhotoDraft.ts         Hook for the photo being added: pick, shrink, comment, and hand the built Photo to onAdd; photo_add_attempt / success (with the age bucket) / failure (too_large / compress_error / cancelled via the input's native cancel event) events
-  useChecklistImport.ts    Hook reading a chosen CSV / .xlsx into a preview (a sent CSV's name fills an empty name field) and saving it as a new checklist; shows a ChecklistImportError's message, any other failure as one fixed Japanese message
+  useChecklistImport.ts    Hook reading a chosen CSV / .xlsx into a preview (a sent CSV's name fills an empty name field) and saving it as a new checklist; shows a ChecklistImportError's message, any other failure as one fixed Japanese message; checklist_import_error with file_type and reason only
   useChecklistPicker.ts    Hook for the checklist picker: add options / import dialog / editor open state, add-then-select on save, sending a checklist to another device, delete confirm
   useChecklistEditor.ts    Hook for the checklist editor: draft, category edits, discard confirm on cancel, validation on save, and the open / save events
   index.css                Tailwind entry, theme CSS variables, utility classes, animations
