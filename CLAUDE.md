@@ -159,7 +159,7 @@ src/
   useAppShare.ts           Hook for the "introduce to a colleague" dialog: open / close, copy the link, the OS share sheet, and the app_share events
   useWhatsNew.ts           Hook fetching unseen release notes once at launch and recording them as seen on close
   usePhotoDraft.ts         Hook for the photo being added: pick, shrink, comment, and hand the built Photo to onAdd; photo_add_attempt / success (with the age bucket) / failure (too_large / compress_error / cancelled via the input's native cancel event) events
-  useChecklistImport.ts    Hook reading a chosen CSV / .xlsx into a preview (a sent CSV's name fills an empty name field) and saving it as a new checklist
+  useChecklistImport.ts    Hook reading a chosen CSV / .xlsx into a preview (a sent CSV's name fills an empty name field) and saving it as a new checklist; shows a ChecklistImportError's message, any other failure as one fixed Japanese message
   useChecklistPicker.ts    Hook for the checklist picker: add options / import dialog / editor open state, add-then-select on save, sending a checklist to another device, delete confirm
   useChecklistEditor.ts    Hook for the checklist editor: draft, category edits, discard confirm on cancel, validation on save, and the open / save events
   index.css                Tailwind entry, theme CSS variables, utility classes, animations

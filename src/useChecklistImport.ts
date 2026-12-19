@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import type { SavedChecklist, ChecklistCategory } from './types';
 import {
+  ChecklistImportError,
   buildImportedChecklist,
   checklistFileType,
   checklistNameFromCsv,
@@ -9,6 +10,9 @@ import {
 } from './checklistImport';
 import { newLocalId } from './localId';
 import { trackEvent } from './analytics';
+
+/** Shown for any failure other than a ChecklistImportError (the file itself unreadable, the reader not loaded), so no browser or library message reaches the screen */
+const READ_FAILED_MESSAGE = 'ファイルを読み込めませんでした。もう一度選んでください。';
 
 /** Reading a chosen CSV / .xlsx file into a preview, and saving it as a new checklist. */
 export function useChecklistImport(onSave: (checklist: SavedChecklist) => void) {
@@ -44,7 +48,7 @@ export function useChecklistImport(onSave: (checklist: SavedChecklist) => void) 
       );
     } catch (err) {
       trackEvent('checklist_import_error', { file_type: type });
-      setError(err instanceof Error ? err.message : '読み込みに失敗しました');
+      setError(err instanceof ChecklistImportError ? err.message : READ_FAILED_MESSAGE);
     } finally {
       setLoading(false);
     }
