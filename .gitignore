@@ -44,3 +44,6 @@ playwright/.cache/
 .env.*
 !.env.example
 .dev.vars
+
+# Apps Script project IDs
+.clasp.json
