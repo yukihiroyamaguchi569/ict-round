@@ -24,12 +24,12 @@ export interface DeptColumn {
 }
 
 /** 評価の厳しさ。担当者間で食い違ったときは大きい方を採用する */
-const RATING_SEVERITY: Record<Exclude<Rating, null>, number> = { A: 1, B: 2, C: 3 };
+const RATING_SEVERITY: Record<Exclude<Rating, null>, number> = { unchecked: 0, A: 1, B: 2, C: 3 };
 
 /** 担当者間で評価が分かれたかを判定するための、1項目に集まった評価 */
 interface ItemVotes {
   description: string;
-  votes: { inspectorName: string; rating: Exclude<Rating, null> }[];
+  votes: { inspectorName: string; rating: Exclude<Rating, null | 'unchecked'> }[];
 }
 
 /**
@@ -114,7 +114,7 @@ function assertRoundData(value: unknown): void {
     if (!isRecord(result)) failAt(where);
     requireString(result.itemId, `${where}の項目ID`);
     const { rating } = result;
-    if (rating !== null && rating !== 'A' && rating !== 'B' && rating !== 'C') {
+    if (rating !== null && rating !== 'A' && rating !== 'B' && rating !== 'C' && rating !== 'unchecked') {
       failAt(`${where}の評価`);
     }
     requireArray(result.photos, `${where}の写真`);
@@ -268,6 +268,8 @@ function applyRatings({ column, votes }: ColumnBuild, exp: RoundExport, rowByIte
     if (current === null || RATING_SEVERITY[result.rating] > RATING_SEVERITY[current]) {
       column.ratings.set(row.key, result.rating);
     }
+    // 未確認 is not a rating that disagrees with A / B / C, so it is left out of the split warning
+    if (result.rating === 'unchecked') continue;
     const itemVotes = votes.get(row.key) ?? { description: row.description, votes: [] };
     itemVotes.votes.push({ inspectorName: exp.roundData.inspectorName, rating: result.rating });
     votes.set(row.key, itemVotes);

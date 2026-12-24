@@ -13,10 +13,17 @@ export const RATING_HEX: Record<string, string> = {
   A: '059669',
   B: 'D4A017',
   C: 'DC2626',
+  unchecked: '6B7280',
 };
 
+/** The text of a rating cell: 未 for unchecked, — for no rating */
+export function ratingText(rating: Rating | undefined): string {
+  if (rating === 'unchecked') return '未';
+  return rating ?? '—';
+}
+
 /** What A / B / C mean, shown once before the rating table of every report (the user guide's 3.3 wording) */
-export const RATING_LEGEND = '評価　A：適切・問題なし　B：概ね良好・改善余地あり　C：要改善';
+export const RATING_LEGEND = '評価　A：適切・問題なし　B：概ね良好・改善余地あり　C：要改善　未：未確認（使用中などで見られず）';
 
 /** RATING_LEGEND as a small right-aligned line kept with the table below it */
 export function ratingLegendParagraph(clr: DocxColors): Paragraph {
@@ -252,7 +259,7 @@ interface ChecklistRowContent {
 
 /** チェックリスト表の1行。未評価の項目は「—」を薄い色で出す. widths: CHECKLIST_COL_WIDTHS, or CHECKLIST_CONFIRM_COL_WIDTHS for a row with the blank confirm cell */
 function checklistRow({ categoryName, description, rating }: ChecklistRowContent, clr: DocxColors, widths: number[]): TableRow {
-  const text = rating ?? '—';
+  const text = ratingText(rating);
   const ratingColor = rating ? RATING_HEX[rating] : clr.textFaint;
   const [catW, itemW, ratingW, confirmW] = widths;
   return new TableRow({

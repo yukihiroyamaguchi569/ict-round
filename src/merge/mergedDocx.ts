@@ -4,7 +4,7 @@ import {
   ShadingType, TableLayoutType, PageOrientation,
 } from 'docx';
 import {
-  RATING_HEX, getDocxColors, buildPhotoTables, collectPhotoEntries, ratingLegendParagraph,
+  RATING_HEX, ratingText, getDocxColors, buildPhotoTables, collectPhotoEntries, ratingLegendParagraph,
   type DocxColors,
 } from '../docx';
 import type { ChecklistCategory } from '../types';
@@ -91,7 +91,7 @@ function buildCoverSection(columns: DeptColumn[], clr: DocxColors): Paragraph[] 
 
 function ratingCell(col: DeptColumn, rowKey: string, deptColW: number, clr: DocxColors): TableCell {
   const rating = col.ratings.get(rowKey) ?? null;
-  const text = rating ?? '—';
+  const text = ratingText(rating);
   const color = rating ? RATING_HEX[rating] : clr.textFaint;
   return new TableCell({
     width: { size: deptColW, type: WidthType.DXA },

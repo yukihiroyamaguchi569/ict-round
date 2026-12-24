@@ -13,7 +13,7 @@ function setup(value: Rating) {
 describe('RatingButtons', () => {
   it('renders A / B / C buttons', () => {
     setup(null);
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['A', 'B', 'C']);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['A', 'B', 'C', '未確認']);
   });
 
   it.each(['A', 'B', 'C'] as const)('selects %s when nothing is selected', async (r) => {

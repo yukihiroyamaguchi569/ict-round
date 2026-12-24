@@ -1,5 +1,5 @@
 import type { Rating } from '../types';
-import { RATING_HEX, RATING_LEGEND } from '../docx';
+import { RATING_HEX, RATING_LEGEND, ratingText } from '../docx';
 import { itemRowKey, type MergeResult } from './mergeRounds';
 
 /** Why the last export failed, shown under the export button; nothing while there is no failure */
@@ -20,7 +20,7 @@ function RatingBadge({ rating }: { rating: Rating }) {
         border: `1.5px solid ${RATING_HEX[rating]}`,
       }}
     >
-      {rating}
+      {ratingText(rating)}
     </span>
   );
 }
