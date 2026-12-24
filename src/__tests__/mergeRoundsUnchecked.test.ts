@@ -14,11 +14,13 @@ function round(wardName: string, inspectorName: string, ratings: Record<string, 
 }
 
 describe('mergeRounds（未確認）', () => {
-  it('同じ病棟で A・B・C と未確認が重なると、読み込み順に関係なく A・B・C を採用する', () => {
-    for (const order of [['A', 'unchecked'], ['unchecked', 'A']] as const) {
-      const merged = mergeRounds([round('1病棟', '山田', { h1: order[0] }), round('1病棟', '田中', { h1: order[1] })]);
-      expect(merged.columns[0].ratings.get(H1)).toBe('A');
-    }
+  it.each([
+    ['A', 'unchecked'], ['unchecked', 'A'],
+    ['B', 'unchecked'], ['unchecked', 'B'],
+    ['C', 'unchecked'], ['unchecked', 'C'],
+  ] as const)('同じ病棟で %s と %s が重なると、A・B・C の方を採用する', (first, second) => {
+    const merged = mergeRounds([round('1病棟', '山田', { h1: first }), round('1病棟', '田中', { h1: second })]);
+    expect(merged.columns[0].ratings.get(H1)).toBe(first === 'unchecked' ? second : first);
   });
 
   it('未確認だけの違いでは評価が分かれた警告を出さない', () => {
