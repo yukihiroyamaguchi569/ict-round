@@ -1,4 +1,4 @@
-export type Rating = 'A' | 'B' | 'C' | null;
+export type Rating = 'A' | 'B' | 'C' | 'unchecked' | null;
 
 export interface ChecklistItemDef {
   id: string;

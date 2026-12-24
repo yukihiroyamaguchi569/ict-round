@@ -11,9 +11,9 @@ function setup(value: Rating) {
 }
 
 describe('RatingButtons', () => {
-  it('renders A / B / C buttons', () => {
+  it('renders A / B / C and 未確認 buttons', () => {
     setup(null);
-    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['A', 'B', 'C']);
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['A', 'B', 'C', '未確認']);
   });
 
   it.each(['A', 'B', 'C'] as const)('selects %s when nothing is selected', async (r) => {
@@ -35,6 +35,20 @@ describe('RatingButtons', () => {
     await user.click(screen.getByRole('button', { name: 'C' }));
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith('C');
+  });
+
+  it('selects unchecked with the 未確認 button', async () => {
+    const { onChange, user } = setup(null);
+    await user.click(screen.getByRole('button', { name: '未確認' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith('unchecked');
+  });
+
+  it('clears unchecked when 未確認 is pressed again', async () => {
+    const { onChange, user } = setup('unchecked');
+    await user.click(screen.getByRole('button', { name: '未確認' }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(null);
   });
 
   it('does not call onChange without a click', () => {

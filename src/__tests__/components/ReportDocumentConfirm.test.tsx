@@ -94,3 +94,13 @@ describe('ReportDocument section 5', () => {
     expect(screen.queryByRole('heading', { name: /改善策および確認/ })).not.toBeInTheDocument();
   });
 });
+
+describe('ReportDocument rating cells', () => {
+  it('未確認の項目は「未」、未記入の項目は「—」を出す', () => {
+    render(<ReportDocument roundData={{ ...roundData, checklistResults: [{ itemId: 'h1', rating: 'unchecked', photos: [] }] }} categories={categories} />);
+
+    const table = screen.getAllByRole('table')[0];
+    const ratingCells = within(table).getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[2].textContent);
+    expect(ratingCells).toEqual(['未', '—']);
+  });
+});

@@ -52,6 +52,13 @@ describe('CategoryAccordion', () => {
     expect(header()).toHaveTextContent('2/3');
   });
 
+  it('counts unchecked items as entered', () => {
+    render(
+      <CategoryAccordion category={CATEGORY} results={results({ 'hand-1': 'A', 'hand-2': 'unchecked' })} onRatingChange={vi.fn()} />,
+    );
+    expect(header()).toHaveTextContent('2/3');
+  });
+
   it('shows N/N when all items are rated', () => {
     render(
       <CategoryAccordion

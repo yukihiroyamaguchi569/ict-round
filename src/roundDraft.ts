@@ -100,7 +100,7 @@ function parseItemResult(value: unknown): ChecklistItemResult | null {
 
 /** undefined when invalid, since null is a valid rating. */
 function parseRating(value: unknown): Rating | undefined {
-  return value === null || value === 'A' || value === 'B' || value === 'C' ? value : undefined;
+  return value === null || value === 'A' || value === 'B' || value === 'C' || value === 'unchecked' ? value : undefined;
 }
 
 function parsePhoto(value: unknown): Photo | null {

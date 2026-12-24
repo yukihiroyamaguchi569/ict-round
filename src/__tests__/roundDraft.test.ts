@@ -146,7 +146,7 @@ describe('parseStoredDraft', () => {
   });
 
   it('accepts every rating', () => {
-    for (const rating of ['A', 'B', 'C', null] as const) {
+    for (const rating of ['A', 'B', 'C', 'unchecked', null] as const) {
       const record = stored();
       record.roundData.checklistResults[0].rating = rating;
       expect(parseStoredDraft(record)?.roundData.checklistResults[0].rating).toBe(rating);
@@ -180,6 +180,7 @@ describe('parseStoredDraft', () => {
     ['a result not an object', [...R, 'checklistResults', 1], 'i2'],
     ['itemId missing', [...RESULT0, 'itemId'], REMOVE],
     ['rating D', [...RESULT0, 'rating'], 'D'],
+    ['rating 未確認 as text', [...RESULT0, 'rating'], '未確認'],
     ['rating missing', [...RESULT0, 'rating'], REMOVE],
     ['photos not an array', [...RESULT0, 'photos'], 'p1'],
     ['a photo not an object', GENERAL0, null],

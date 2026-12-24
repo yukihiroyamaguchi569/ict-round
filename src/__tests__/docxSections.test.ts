@@ -176,7 +176,7 @@ describe('buildChecklistSection', () => {
     expect(bodyLayout(xml)).toEqual([
       '[Heading2 before=200 after=160] | *1(26)#0000A1 | *  チェックリスト(26)#0000A4',
       // What A / B / C mean, before the table so it is read first
-      '[right after=80] | 評価　A：適切・問題なし　B：概ね良好・改善余地あり　C：要改善(18)#0000A5',
+      '[right after=80] | 評価　A：適切・問題なし　B：概ね良好・改善余地あり　C：要改善　未：未確認（使用中などで見られず）(18)#0000A5',
       'TABLE',
       '[after=160]',
     ]);
@@ -192,7 +192,7 @@ describe('buildChecklistSection', () => {
   it('監査用の確認欄を付けても、評価の説明を表の前に 1 回だけ出す', async () => {
     const xml = await toXml(buildChecklistSection({ ...round, improvementConfirm: true }, CATEGORIES, CLR));
 
-    expect(bodyLayout(xml)[1]).toBe('[right after=80] | 評価　A：適切・問題なし　B：概ね良好・改善余地あり　C：要改善(18)#0000A5');
+    expect(bodyLayout(xml)[1]).toBe('[right after=80] | 評価　A：適切・問題なし　B：概ね良好・改善余地あり　C：要改善　未：未確認（使用中などで見られず）(18)#0000A5');
     expect(xml.split(RATING_LEGEND)).toHaveLength(2);
   });
 
@@ -218,6 +218,18 @@ describe('buildChecklistSection', () => {
     ));
 
     expect(tableLayout(tables(xml)[0])[1][2]).toBe('600 FFFFFF / [center] | *—(22)#0000A6');
+  });
+
+  it('未確認の項目は「未」を灰色で出す', async () => {
+    const xml = await toXml(buildChecklistSection(
+      makeRound({ checklistResults: [{ itemId: 'h1', rating: 'unchecked', photos: [] }] }),
+      [CATEGORIES[0]],
+      CLR,
+    ));
+
+    const rows = tableLayout(tables(xml)[0]);
+    expect(rows[1][2]).toBe('600 FFFFFF / [center] | *未(22)#6B7280');
+    expect(rows[2][2]).toBe('600 FFFFFF / [center] | *—(22)#0000A6');
   });
 
   it('項目が無ければ見出し行だけの表にする', async () => {

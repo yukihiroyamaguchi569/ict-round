@@ -146,7 +146,7 @@ describe('buildMergedDocxBlob（報告書の書式）', () => {
       '[after=300 border-bottom]',
       '[Heading2 before=200 after=160] | *1(26) | *  チェックリスト（部署別）(26)',
       // What A / B / C mean, once under the section heading
-      '[right after=80] | 評価　A：適切・問題なし　B：概ね良好・改善余地あり　C：要改善(18)',
+      '[right after=80] | 評価　A：適切・問題なし　B：概ね良好・改善余地あり　C：要改善　未：未確認（使用中などで見られず）(18)',
       '[before=160 after=80] | *【手指衛生】(22)',
       'TABLE',
       '[before=300 border-top]',
