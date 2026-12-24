@@ -133,7 +133,7 @@ src/
   photoAge.ts              photoAgeBucket: rounds a picked file's age (lastModified vs now) into the analytics bucket under_1m / 1m_10m / over_10m
   localDate.ts             Device-local YYYY-MM-DD date for report file names and share text; localDateAfterDays and daysUntilDate (counted on the calendar, not shifted by the device's zone); formatDueDate (YYYY-MM-DD to 12月26日, null when not a real date)
   whatsNew.ts              Picks unseen releases from public/updates/releases.json and persists the last seen version
-  docx.ts                  Builds the report .docx from per-section builders (cover, checklist table after the A / B / C legend (RATING_LEGEND, also used by the preview and the merge page) with the dated rating heading and blank confirm column when reportHasConfirm, photos, evaluation, improvement plan box, section 5 when reportHasConfirm), the report title (marked for the sample) and shared docx helpers
+  docx.ts                  Builds the report .docx from per-section builders (cover, checklist table after the A / B / C / 未 legend (RATING_LEGEND, also used by the preview and the merge page; ratingText: 未 for unchecked, — for no rating, shared the same way) with the dated rating heading and blank confirm column when reportHasConfirm, photos, evaluation, improvement plan box, section 5 when reportHasConfirm), the report title (marked for the sample) and shared docx helpers
   docxConfirm.ts           Section 5 (改善策および確認) table of the report .docx: CONFIRM_TABLE_HEADINGS, CONFIRM_ROWS (shared with the preview) and buildConfirmTable (heading row repeated per page, 5 empty rows at least 1.5 cm high)
   roundExportDocx.ts       Embeds / extracts round data (RoundExport) in the report .docx through customXmlPart under its own namespace
   customXmlPart.ts         embedCustomXml / extractCustomXml: writes / reads a string as a customXml part of a .docx (itemProps, rels, content types, CDATA), told apart by namespace
@@ -181,7 +181,7 @@ src/
     BottomTabBar.tsx       Bottom tabs (checklist / photos / evaluation) and report button
     ChecklistTab.tsx       Checklist tab: categories with rating controls
     CategoryAccordion.tsx  One collapsible checklist category
-    RatingButtons.tsx      A / B / C rating buttons for one item
+    RatingButtons.tsx      A / B / C / 未確認 rating buttons for one item
     PhotoTab.tsx           Photo tab: item-linked and general photos
     PhotoForm.tsx          Add-photo screen: capture / gallery buttons, preview, linked item, comment (logic in usePhotoDraft)
     EvaluationTab.tsx      Overall evaluation free-text input, with the section 4 card below it
