@@ -256,6 +256,7 @@ stryker.config.json        Stryker mutation testing config (targets the core log
 scoria.config.json         scoria code-health config (profile app, report mode); .scoria/baseline.json is the recorded baseline
 scripts/build-docs.mjs     Converts the public docs (explicit list) to dist/docs/<slug>/index.html
 scripts/check-production-build.mjs  CI check that a build without VITE_FACILITY_ROUND contains none of the preview-only round screens
+gas/inquiry-watch/         Apps Script web app attached to the inquiry form's response sheet: returns only the row, time and kind of the last response (free-text kinds as その他) for the operators' watcher; not part of the app build; README has the format and how to deploy
 public/
   _headers                 Cloudflare Pages response headers (X-Robots-Tag: noindex on the preview); GitHub Pages ignores it
   sw.js                    Service Worker (offline support; precaches the sample photos and the confirmation samples)
