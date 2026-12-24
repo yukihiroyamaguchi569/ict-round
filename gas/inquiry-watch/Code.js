@@ -41,6 +41,7 @@ function recordLastResponse() {
 }
 
 // Run once from the editor: records the current state and installs the trigger. Safe to run again.
+// eslint-disable-next-line no-unused-vars -- run from the Apps Script editor
 function setup() {
   recordLastResponse();
   var installed = ScriptApp.getProjectTriggers().some(function (t) {
@@ -51,6 +52,7 @@ function setup() {
   }
 }
 
+// eslint-disable-next-line no-unused-vars -- called by Apps Script for a GET request
 function doGet() {
   var record = PropertiesService.getScriptProperties().getProperty(RECORD_KEY);
   return ContentService.createTextOutput(record || JSON.stringify({ error: 'not set up' }))
