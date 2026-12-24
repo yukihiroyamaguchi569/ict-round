@@ -147,7 +147,7 @@ const HYGIENE_2: ChecklistCategory = {
 function makeShared(
   wardName: string,
   inspectorName: string,
-  ratings: Record<string, 'A' | 'B' | 'C'>,
+  ratings: Record<string, 'A' | 'B' | 'C' | 'unchecked'>,
   categories = [HYGIENE_2]
 ): RoundExport {
   const roundExport = makeExport(wardName, categories);
@@ -244,6 +244,51 @@ describe('mergeRounds（同じ病棟のまとめ方）', () => {
     const [warning] = splitWarnings(merged.warnings);
     expect(warning).toContain('擦式消毒薬がある');
     expect(warning).toContain('手袋を適切に外している');
+  });
+
+  it('同じ病棟で A・B・C と未確認が重なると、読み込み順に関係なく A・B・C を採用する', () => {
+    for (const order of [['A', 'unchecked'], ['unchecked', 'A']] as const) {
+      const merged = mergeRounds([
+        makeShared('1病棟', '山田', { 'shushi-1': order[0] }),
+        makeShared('1病棟', '田中', { 'shushi-1': order[1] }),
+      ]);
+      expect(merged.columns[0].ratings.get(keyOf('擦式消毒薬がある'))).toBe('A');
+    }
+  });
+
+  it('未確認だけの違いでは評価が分かれた警告を出さない', () => {
+    const merged = mergeRounds([
+      makeShared('1病棟', '山田', { 'shushi-1': 'C', 'shushi-2': 'unchecked' }),
+      makeShared('1病棟', '田中', { 'shushi-1': 'unchecked', 'shushi-2': 'unchecked' }),
+    ]);
+
+    expect(merged.warnings).toEqual([]);
+    expect(merged.columns[0].ratings.get(keyOf('擦式消毒薬がある'))).toBe('C');
+    expect(merged.columns[0].ratings.get(keyOf('手袋を適切に外している'))).toBe('unchecked');
+  });
+
+  it('A・B・C が分かれた警告には、未確認にした担当者を含めない', () => {
+    const merged = mergeRounds([
+      makeShared('1病棟', '山田', { 'shushi-1': 'A' }),
+      makeShared('1病棟', '田中', { 'shushi-1': 'C' }),
+      makeShared('1病棟', '佐藤', { 'shushi-1': 'unchecked' }),
+    ]);
+
+    const [warning] = splitWarnings(merged.warnings);
+    expect(warning).toContain('山田: A');
+    expect(warning).toContain('田中: C');
+    expect(warning).not.toContain('佐藤');
+  });
+
+  it('ほかの病棟の未確認は、その病棟の列に未確認として残る', () => {
+    const merged = mergeRounds([
+      makeShared('1病棟', '山田', { 'shushi-1': 'A' }),
+      makeShared('2病棟', '田中', { 'shushi-1': 'unchecked' }),
+    ]);
+
+    expect(merged.columns[0].ratings.get(keyOf('擦式消毒薬がある'))).toBe('A');
+    expect(merged.columns[1].ratings.get(keyOf('擦式消毒薬がある'))).toBe('unchecked');
+    expect(merged.warnings).toEqual([]);
   });
 
   it('病棟ごとに評価をまとめるので、病棟が違えば評価が違っても警告しない', () => {

@@ -56,6 +56,14 @@ describe('parseRoundExport（壊れた箇所の示し方）', () => {
     );
   });
 
+  it('評価の未確認は通し、知らない評価はそのチェック結果の評価として示す', () => {
+    const ok = parseRoundExport(brokenJson((v) => { v.roundData.checklistResults = [{ itemId: 'h1', rating: 'unchecked', photos: [] }]; }));
+    expect(ok.roundData.checklistResults[0].rating).toBe('unchecked');
+    expect(() =>
+      parseRoundExport(brokenJson((v) => { v.roundData.checklistResults = [{ itemId: 'h1', rating: '未確認', photos: [] }]; }))
+    ).toThrow('ラウンドデータの形式が壊れています（チェック結果1の評価）');
+  });
+
   it('チェック結果の項目IDが文字列でなければそのチェック結果の項目IDとして示す', () => {
     expect(() =>
       parseRoundExport(brokenJson((v) => { v.roundData.checklistResults = [{ itemId: 1, rating: 'A', photos: [] }]; }))

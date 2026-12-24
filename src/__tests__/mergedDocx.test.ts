@@ -145,6 +145,14 @@ describe('buildMergedDocxBlob', () => {
     expect(waterTable[1]).toEqual(['流し台が清潔である', '—', 'B']);
   });
 
+  it('未確認の部署のセルは「未」になる', async () => {
+    const merged = mergeRounds([makeExport('3階東病棟', 'A'), makeExport('4階西病棟', 'unchecked')]);
+
+    const xml = await readDocumentXml(await buildMergedDocxBlob(merged));
+
+    expect(tableCells(xml)[0][1]).toEqual(['擦式消毒薬がある', 'A', '未']);
+  });
+
   it('同じ項目IDで文言が違えば別の行にし、評価を正しい文言の行に載せる', async () => {
     const renamed: ChecklistCategory = {
       category: '手指衛生',

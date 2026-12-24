@@ -220,6 +220,18 @@ describe('buildChecklistSection', () => {
     expect(tableLayout(tables(xml)[0])[1][2]).toBe('600 FFFFFF / [center] | *—(22)#0000A6');
   });
 
+  it('未確認の項目は「未」を灰色で出す', async () => {
+    const xml = await toXml(buildChecklistSection(
+      makeRound({ checklistResults: [{ itemId: 'h1', rating: 'unchecked', photos: [] }] }),
+      [CATEGORIES[0]],
+      CLR,
+    ));
+
+    const rows = tableLayout(tables(xml)[0]);
+    expect(rows[1][2]).toBe('600 FFFFFF / [center] | *未(22)#6B7280');
+    expect(rows[2][2]).toBe('600 FFFFFF / [center] | *—(22)#0000A6');
+  });
+
   it('項目が無ければ見出し行だけの表にする', async () => {
     const xml = await toXml(buildChecklistSection(makeRound(), [], CLR));
 
