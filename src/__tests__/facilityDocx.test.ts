@@ -212,7 +212,7 @@ describe('buildFacilityDocxBlob', () => {
     const runOf = (mark: string) =>
       [...xml.matchAll(/<w:r>(.*?)<\/w:r>/g)].map(([, r]) => r).filter((r) => r.endsWith(`>${mark}</w:t>`));
     for (const [mark, color] of [['○', '006B3C'], ['×', 'B00020']]) {
-      const cells = runOf(mark).filter((r) => r.includes('<w:sz w:val="36"/>'));
+      const cells = runOf(mark).filter((r) => r.includes('<w:sz w:val="28"/>'));
       expect(cells).toHaveLength(2);
       for (const r of cells) {
         expect(r).toContain('<w:b/>');
@@ -224,8 +224,8 @@ describe('buildFacilityDocxBlob', () => {
   it('写真の表は横向きの本文幅いっぱいに 3 列で広げる', async () => {
     const xml = await documentXml(await buildFacilityDocxBlob(round(), { p1: PIXEL }));
     const photoTable = [...xml.matchAll(/<w:tbl>(.*?)<\/w:tbl>/g)].map(([, t]) => t).at(-1) ?? '';
-    expect(photoTable).toContain('<w:tblW w:type="dxa" w:w="13958"/>');
-    expect([...photoTable.matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].map(([, w]) => Number(w))).toEqual([4653, 4653, 4652]);
+    expect(photoTable).toContain('<w:tblW w:type="dxa" w:w="15398"/>');
+    expect([...photoTable.matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].map(([, w]) => Number(w))).toEqual([5133, 5133, 5132]);
   });
 
   it('写真は本体のあるものだけ、部署名だけのラベル（項目の文なし）とコメントを付けて表のあとに出す', async () => {
