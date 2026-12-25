@@ -189,12 +189,16 @@ describe('buildFacilityDocxBlob', () => {
     expect(ps[heading + 3]).toBe('（未記入）');
   });
 
-  it('コメントが 1 つも無ければ「（なし）」、総評は 1 つの段落の中で改行する', async () => {
+  it.each([
+    ['1 つも無い', {}],
+    ['空白だけ', { A病棟: ' \n', C外来: '' }],
+  ])('部署ごとのコメントが%sなら見出しも「（なし）」も出さず、総評は 1 つの段落の中で改行する', async (_, departmentComments) => {
     const ps = paragraphs(await documentXml(await buildFacilityDocxBlob(
-      round({ departmentComments: {}, overallComment: '良好\n改善あり' }), {}
+      round({ departmentComments, overallComment: '良好\n改善あり' }), {}
     )));
-    const heading = ps.indexOf('部署ごとのコメント');
-    expect(ps.slice(heading + 1, heading + 4)).toEqual(['（なし）', '総評', '良好\n改善あり']);
+    expect(ps).not.toContain('部署ごとのコメント');
+    expect(ps).not.toContain('（なし）');
+    expect(ps[ps.indexOf('総評') + 1]).toBe('良好\n改善あり');
   });
 
   it('日時と参加者の行は同じ間隔で並べる', async () => {
