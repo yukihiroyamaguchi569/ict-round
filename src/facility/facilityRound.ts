@@ -33,6 +33,7 @@ export interface FacilityRound {
   items: ThemeItem[];
   /**
    * The visited groups that have a department in the round, in the order of the settings.
+   * Merging another device's round adds its groups at the end.
    * Absent in rounds started before this field existed.
    */
   groups?: FacilityGroup[];
