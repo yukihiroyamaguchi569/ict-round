@@ -1,5 +1,5 @@
 import type { FacilityRound, Mark, RoundPhotoRef } from './facilityRound';
-import { isRecord, parseDepartment, parseItem, parseList, parseMember } from './storedFacilitySettings';
+import { isRecord, parseDepartment, parseGroup, parseItem, parseList, parseMember } from './storedFacilitySettings';
 
 /**
  * Checks the shape of a round read back from storage.
@@ -8,14 +8,25 @@ import { isRecord, parseDepartment, parseItem, parseList, parseMember } from './
 export function parseStoredRound(value: unknown): FacilityRound | null {
   if (!isRecord(value) || value.version !== 1) return null;
   const texts = parseTexts(value);
-  const items = parseList(value.items, parseItem);
-  const departments = parseList(value.departments, parseDepartment);
-  const members = parseList(value.members, parseMember);
+  const settings = parseSettingsCopy(value);
   const marks = parseRecord(value.marks, parseDepartmentMarks);
   const departmentComments = parseRecord(value.departmentComments, parseString);
   const photos = parseList(value.photos, parsePhotoRef);
-  if (!texts || !items || !departments || !members || !marks || !departmentComments || !photos) return null;
-  return { version: 1, ...texts, items, departments, members, marks, departmentComments, photos };
+  if (!texts || !settings || !marks || !departmentComments || !photos) return null;
+  return { version: 1, ...texts, ...settings, marks, departmentComments, photos };
+}
+
+type SettingsCopy = Pick<FacilityRound, 'items' | 'groups' | 'departments' | 'members'>;
+
+function parseSettingsCopy(value: Record<string, unknown>): SettingsCopy | null {
+  const items = parseList(value.items, parseItem);
+  const departments = parseList(value.departments, parseDepartment);
+  const members = parseList(value.members, parseMember);
+  if (!items || !departments || !members) return null;
+  // Rounds started before the field existed have no groups; the key is left out.
+  if (value.groups === undefined) return { items, departments, members };
+  const groups = parseList(value.groups, parseGroup);
+  return groups && { items, groups, departments, members };
 }
 
 type RoundTexts = Pick<FacilityRound, 'id' | 'startedAt' | 'themeName' | 'overallComment'>;
