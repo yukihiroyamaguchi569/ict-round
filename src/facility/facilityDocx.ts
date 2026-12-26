@@ -3,7 +3,8 @@ import {
   Table, TableRow, TableCell, WidthType, ShadingType, TableLayoutType, PageOrientation, VerticalAlign, LineRuleType,
 } from 'docx';
 import { getDocxColors, buildPhotoTables, type DocxColors, type PhotoEntry } from '../docx';
-import { CONTENT_W, ITEM_COL_MIN } from '../merge/mergedTableWidths';
+import { ITEM_COL_MIN } from '../merge/mergedTableWidths';
+import { FACILITY_CONTENT_W, FACILITY_PAGE_MARGIN } from './facilityDocxLayout';
 import type { FacilityDepartment } from './facilitySettings';
 import {
   cellState, complianceRateText, departmentComment, departmentCompliance, type CellState, type FacilityRound,
@@ -14,11 +15,11 @@ export const NOT_APPLICABLE_FILL = 'D9D9D9';
 /** Width of the item number column. */
 const NUMBER_COL_W = 500;
 /** Department column width when there are few departments. */
-const DEPT_COL_W = 1100;
+const DEPT_COL_W = 850;
 /** Narrower department columns make the names and marks hard to read. */
 const DEPT_COL_MIN = 700;
 /** Departments that fit one table at DEPT_COL_MIN; more are split into further tables. */
-export const FACILITY_TABLE_DEPT_MAX = Math.floor((CONTENT_W - NUMBER_COL_W - ITEM_COL_MIN) / DEPT_COL_MIN);
+export const FACILITY_TABLE_DEPT_MAX = Math.floor((FACILITY_CONTENT_W - NUMBER_COL_W - ITEM_COL_MIN) / DEPT_COL_MIN);
 
 /** Full-width space between a label and its text (a template literal cannot hold it as is). */
 const WIDE_SPACE = '\u3000';
@@ -28,7 +29,7 @@ const WIDE_SPACE = '\u3000';
  */
 const TEXT_LINE = { line: 300, lineRule: LineRuleType.EXACT } as const;
 /** Half-points; marks are large so ○ and × read at a glance. */
-const MARK_SIZE = 36;
+const MARK_SIZE = 28;
 
 const CELL_TEXT: Record<Exclude<CellState, 'notApplicable'>, { text: string; color: string }> = {
   ok: { text: '○', color: '006B3C' },
@@ -92,10 +93,13 @@ function groupRuns(departments: FacilityDepartment[]): FacilityDepartment[][] {
   return runs;
 }
 
+/** `size` is in half-points. The line height is exact (1.4 times the text), as fallback fonts can make it nearly 3 times. */
 function textParagraph(text: string, opts: { size?: number; bold?: boolean; color?: string; center?: boolean } = {}): Paragraph {
+  const size = opts.size ?? 18;
   return new Paragraph({
     alignment: opts.center ? AlignmentType.CENTER : AlignmentType.LEFT,
-    children: [new TextRun({ text, size: opts.size ?? 18, bold: opts.bold, color: opts.color })],
+    spacing: { line: size * 14, lineRule: LineRuleType.EXACT },
+    children: [new TextRun({ text, size, bold: opts.bold, color: opts.color })],
   });
 }
 
@@ -136,8 +140,8 @@ function groupRow(departments: FacilityDepartment[], itemW: number, deptW: numbe
 }
 
 function buildMarkTable(round: FacilityRound, departments: FacilityDepartment[], clr: DocxColors): Table {
-  const deptW = Math.min(DEPT_COL_W, Math.floor((CONTENT_W - NUMBER_COL_W - ITEM_COL_MIN) / departments.length));
-  const itemW = CONTENT_W - NUMBER_COL_W - deptW * departments.length;
+  const deptW = Math.min(DEPT_COL_W, Math.floor((FACILITY_CONTENT_W - NUMBER_COL_W - ITEM_COL_MIN) / departments.length));
+  const itemW = FACILITY_CONTENT_W - NUMBER_COL_W - deptW * departments.length;
   const deptHeader = new TableRow({
     tableHeader: true,
     children: [
@@ -167,7 +171,7 @@ function buildMarkTable(round: FacilityRound, departments: FacilityDepartment[],
     ],
   });
   return new Table({
-    width: { size: CONTENT_W, type: WidthType.DXA },
+    width: { size: FACILITY_CONTENT_W, type: WidthType.DXA },
     columnWidths: [NUMBER_COL_W, itemW, ...departments.map(() => deptW)],
     layout: TableLayoutType.FIXED,
     rows: [groupRow(departments, itemW, deptW, clr), deptHeader, ...itemRows, complianceRow],
@@ -262,12 +266,17 @@ export async function buildFacilityDocxBlob(round: FacilityRound, photoDataUrls:
   const photos = facilityPhotoEntries(round, photoDataUrls);
   const doc = new Document({
     sections: [{
-      properties: { page: { size: { orientation: PageOrientation.LANDSCAPE } } },
+      properties: {
+        page: {
+          size: { orientation: PageOrientation.LANDSCAPE },
+          margin: { top: FACILITY_PAGE_MARGIN, right: FACILITY_PAGE_MARGIN, bottom: FACILITY_PAGE_MARGIN, left: FACILITY_PAGE_MARGIN },
+        },
+      },
       children: [
         ...buildHeader(round, clr),
         ...tables,
         ...buildComments(round, clr),
-        ...(photos.length > 0 ? [sectionHeading('写真', clr), ...buildPhotoTables(photos, clr, CONTENT_W)] : []),
+        ...(photos.length > 0 ? [sectionHeading('写真', clr), ...buildPhotoTables(photos, clr, FACILITY_CONTENT_W)] : []),
       ],
     }],
   });
