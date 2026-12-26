@@ -231,8 +231,7 @@ function buildComments(round: FacilityRound, clr: DocxColors): Paragraph[] {
   });
   const overall = round.overallComment.trim();
   return [
-    sectionHeading('部署ごとのコメント', clr),
-    ...(comments.length > 0 ? comments : [textParagraph('（なし）', { size: 20, color: clr.textMuted })]),
+    ...(comments.length > 0 ? [sectionHeading('部署ごとのコメント', clr), ...comments] : []),
     sectionHeading('総評', clr),
     ...(overall ? [multiLine(overall, '', clr)] : [textParagraph('（未記入）', { size: 20, color: clr.textMuted })]),
   ];
