@@ -132,6 +132,16 @@ describe('高さの見積もり', () => {
   });
 });
 
+describe('グループが交互に並ぶ表の高さ', () => {
+  it('同じグループでも、続いていない部署は別の見出しのマスとして数える', () => {
+    const group = '外来と検査部門';
+    const other = { name: 'W1', group: '病棟' };
+    const height = (departments: FacilityRound['departments']) => estimateMarkTableHeight(round({ items: [], departments }), columns(3));
+    const together = height([{ name: 'C1', group }, { name: 'C2', group }, other]);
+    expect(height([{ name: 'C1', group }, other, { name: 'C2', group }])).toBeGreaterThan(together);
+  });
+});
+
 describe('countPhotosBeside', () => {
   it('縦長の写真は 2 枚ずつ、ページの残りの高さまで', () => {
     expect(countPhotosBeside(entries(9), 0, 2112)).toBe(4);

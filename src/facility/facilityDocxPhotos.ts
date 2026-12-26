@@ -2,7 +2,7 @@ import {
   AlignmentType, BorderStyle, ImageRun, LineRuleType, Paragraph, Table, TableCell, TableLayoutType, TableRow, TextRun, WidthType,
 } from 'docx';
 import { base64ToUint8Array, type DocxColors, type PhotoEntry } from '../docx';
-import { isApplicable, type FacilityRound } from './facilityRound';
+import { groupRuns, isApplicable, type FacilityRound } from './facilityRound';
 import {
   BESIDE_TABLE_W, FACILITY_CONTENT_H, FACILITY_CONTENT_W, MARK_SIZE, TABLE_TEXT_SIZE, exactLine, type MarkTableColumns,
 } from './facilityDocxLayout';
@@ -48,9 +48,7 @@ export function estimateMarkTableHeight({ departments, items }: FacilityRound, c
   const lineH = exactLine(TABLE_TEXT_SIZE);
   const margins = (columns.cellMargin ?? 0) * 2;
   const linesIn = (text: string, width: number) => estimateLines(text, TABLE_TEXT_SIZE, width - margins);
-  const groupWidths = new Map<string, number>();
-  for (const d of departments) groupWidths.set(d.group, (groupWidths.get(d.group) ?? 0) + columns.deptW);
-  const groupLines = Math.max(...[...groupWidths].map(([group, width]) => linesIn(group, width)));
+  const groupLines = Math.max(...groupRuns(departments).map((run) => linesIn(run[0].group, columns.deptW * run.length)));
   const nameLines = Math.max(...departments.map((d) => linesIn(d.name, columns.deptW)));
   const itemRows = items
     .filter((item) => departments.some((d) => isApplicable(item, d)))

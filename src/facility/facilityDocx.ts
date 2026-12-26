@@ -11,7 +11,7 @@ import {
 import { buildBesideTable, countPhotosBeside, estimateHeaderHeight, estimateMarkTableHeight } from './facilityDocxPhotos';
 import type { FacilityDepartment } from './facilitySettings';
 import {
-  cellState, complianceRateText, departmentComment, departmentCompliance, reportBlocks, type CellState, type FacilityRound,
+  cellState, complianceRateText, departmentComment, departmentCompliance, groupRuns, reportBlocks, type CellState, type FacilityRound,
 } from './facilityRound';
 
 /** Fill of a not-applicable cell. */
@@ -78,17 +78,6 @@ export function splitDepartments(departments: FacilityDepartment[], max = FACILI
   }
   if (current.length > 0) chunks.push(current);
   return chunks;
-}
-
-/** Consecutive departments of the same group. */
-function groupRuns(departments: FacilityDepartment[]): FacilityDepartment[][] {
-  const runs: FacilityDepartment[][] = [];
-  for (const d of departments) {
-    const last = runs.at(-1);
-    if (last && last[0].group === d.group) last.push(d);
-    else runs.push([d]);
-  }
-  return runs;
 }
 
 /** `size` is in half-points. */
