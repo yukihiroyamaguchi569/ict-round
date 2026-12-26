@@ -237,26 +237,28 @@ describe('buildFacilityDocxBlob', () => {
     const zip = await readZip(blob);
     expect(Object.keys(zip.files).filter((p) => p.startsWith('word/media/') && !zip.files[p].dir)).toHaveLength(1);
     const ps = paragraphs(await documentXml(blob));
-    expect(ps.indexOf('写真')).toBeGreaterThan(ps.indexOf('総評'));
-    const photoSection = ps.slice(ps.indexOf('写真') + 1);
+    // Between the compliance row (67%, 0%, －) and the comments.
+    const photoSection = ps.slice(ps.indexOf('遵守率') + 4, ps.indexOf('部署ごとのコメント'));
     expect(photoSection).toContain('A病棟');
     expect(photoSection).toContain('剥がれていた');
     expect(photoSection).not.toContain('B病棟');
     expect(photoSection.some((text) => text.includes('掲示がある') || text.includes('消毒剤がある'))).toBe(false);
   });
 
-  it('節の見出しは次の段落と同じページに置く（写真の見出しだけがページの末尾に残らない）', async () => {
+  it('節の見出しは次の段落と同じページに置く（総評の見出しだけがページの末尾に残らない）', async () => {
     const xml = await documentXml(await buildFacilityDocxBlob(round(), { p1: PIXEL }));
     const headings = [...xml.matchAll(/<w:p>(?:(?!<\/w:p>).)*?<\/w:p>/g)]
       .map(([p]) => p)
-      .filter((p) => ['部署ごとのコメント', '総評', '写真'].some((t) => p.includes(`<w:t xml:space="preserve">${t}</w:t>`) || p.includes(`<w:t>${t}</w:t>`)));
-    expect(headings).toHaveLength(3);
+      .filter((p) => ['部署ごとのコメント', '総評'].some((t) => p.includes(`<w:t xml:space="preserve">${t}</w:t>`) || p.includes(`<w:t>${t}</w:t>`)));
+    expect(headings).toHaveLength(2);
     for (const p of headings) expect(p).toContain('<w:keepNext/>');
   });
 
-  it('写真が 1 枚も無ければ写真の見出しを出さない', async () => {
-    const ps = paragraphs(await documentXml(await buildFacilityDocxBlob(round(), {})));
-    expect(ps).not.toContain('写真');
+  it('写真があってもなくても「写真」の見出しは出さない', async () => {
+    const cases: Record<string, string>[] = [{}, { p1: PIXEL }];
+    for (const urls of cases) {
+      expect(paragraphs(await documentXml(await buildFacilityDocxBlob(round(), urls)))).not.toContain('写真');
+    }
   });
 
   it('ひな形の 11 部署は 1 つの表に収まる', async () => {
@@ -378,10 +380,10 @@ describe('facilityPhotoEntries', () => {
     expect(entries.map((e) => e.label)).toEqual(['A病棟', 'A病棟', 'A病棟', 'B病棟']);
   });
 
-  it('× が無くても、部署の写真があれば写真の節を出す', async () => {
+  it('× が無くても、部署の写真があれば写真を出す', async () => {
     const r = round({ marks: {}, photos: [{ id: 'd1', department: 'C外来', comment: '待合の掲示', takenAt: 't' }] });
     const ps = paragraphs(await documentXml(await buildFacilityDocxBlob(r, { d1: PIXEL })));
-    const photoSection = ps.slice(ps.indexOf('写真') + 1);
+    const photoSection = ps.slice(ps.indexOf('遵守率') + 4);
     expect(photoSection).toContain('C外来');
     expect(photoSection).toContain('待合の掲示');
   });

@@ -1,13 +1,13 @@
 import {
   Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType,
-  Table, TableRow, TableCell, WidthType, ShadingType, TableLayoutType, PageOrientation, VerticalAlign, LineRuleType,
+  Table, TableRow, TableCell, WidthType, ShadingType, TableLayoutType, PageOrientation, VerticalAlign, LineRuleType, SectionType,
 } from 'docx';
 import { getDocxColors, buildPhotoTables, type DocxColors, type PhotoEntry } from '../docx';
 import { ITEM_COL_MIN } from '../merge/mergedTableWidths';
 import { FACILITY_CONTENT_W, FACILITY_PAGE_MARGIN } from './facilityDocxLayout';
 import type { FacilityDepartment } from './facilitySettings';
 import {
-  cellState, complianceRateText, departmentComment, departmentCompliance, type CellState, type FacilityRound,
+  cellState, complianceRateText, departmentComment, departmentCompliance, reportBlocks, type CellState, type FacilityRound,
 } from './facilityRound';
 
 /** Fill of a not-applicable cell. */
@@ -181,7 +181,7 @@ function buildMarkTable(round: FacilityRound, departments: FacilityDepartment[],
 function sectionHeading(text: string, clr: DocxColors): Paragraph {
   return new Paragraph({
     heading: HeadingLevel.HEADING_2,
-    // Keep the heading on the page of what follows it (e.g. 写真 alone at the bottom of a page).
+    // Keep the heading on the page of what follows it (e.g. 総評 alone at the bottom of a page).
     keepNext: true,
     spacing: { before: 240, after: 120 },
     children: [new TextRun({ text, bold: true, size: 24, color: clr.text })],
@@ -255,29 +255,41 @@ export function facilityPhotoEntries(round: FacilityRound, photoDataUrls: Record
   });
 }
 
-/** The report of one all-department round: A4 landscape, header, mark tables, comments, overall comment, photos. */
-export async function buildFacilityDocxBlob(round: FacilityRound, photoDataUrls: Record<string, string>): Promise<Blob> {
-  const clr = getDocxColors();
-  const tables = splitDepartments(round.departments).flatMap((departments) => [
-    buildMarkTable(round, departments, clr),
+/** The mark tables of one block of departments, then the photos of those departments. */
+function buildBlock(round: FacilityRound, departments: FacilityDepartment[], photoDataUrls: Record<string, string>, clr: DocxColors): (Paragraph | Table)[] {
+  const tables = splitDepartments(departments).flatMap((chunk) => [
+    buildMarkTable(round, chunk, clr),
     new Paragraph({ spacing: { after: 120 }, children: [] }),
   ]);
-  const photos = facilityPhotoEntries(round, photoDataUrls);
+  return [...tables, ...buildPhotoTables(facilityPhotoEntries({ ...round, departments }, photoDataUrls), clr, FACILITY_CONTENT_W)];
+}
+
+/**
+ * The report of one all-department round: A4 landscape, header, then per block (reportBlocks) its mark tables
+ * and photos, each block from a new page, and last the comments and the overall comment.
+ */
+export async function buildFacilityDocxBlob(round: FacilityRound, photoDataUrls: Record<string, string>): Promise<Blob> {
+  const clr = getDocxColors();
+  const blocks = reportBlocks(round);
   const doc = new Document({
-    sections: [{
-      properties: {
-        page: {
-          size: { orientation: PageOrientation.LANDSCAPE },
-          margin: { top: FACILITY_PAGE_MARGIN, right: FACILITY_PAGE_MARGIN, bottom: FACILITY_PAGE_MARGIN, left: FACILITY_PAGE_MARGIN },
+    sections: blocks.map((departments, i) => {
+      const block = buildBlock(round, departments, photoDataUrls, clr);
+      const isLast = i === blocks.length - 1;
+      return {
+        properties: {
+          type: SectionType.NEXT_PAGE,
+          page: {
+            size: { orientation: PageOrientation.LANDSCAPE },
+            margin: { top: FACILITY_PAGE_MARGIN, right: FACILITY_PAGE_MARGIN, bottom: FACILITY_PAGE_MARGIN, left: FACILITY_PAGE_MARGIN },
+          },
         },
-      },
-      children: [
-        ...buildHeader(round, clr),
-        ...tables,
-        ...buildComments(round, clr),
-        ...(photos.length > 0 ? [sectionHeading('写真', clr), ...buildPhotoTables(photos, clr, FACILITY_CONTENT_W)] : []),
-      ],
-    }],
+        children: [
+          ...(i === 0 ? buildHeader(round, clr) : []),
+          // The section break is a paragraph of its own; a blank one before it could spill onto an empty page.
+          ...(isLast ? [...block, ...buildComments(round, clr)] : block.slice(0, -1)),
+        ],
+      };
+    }),
   });
   return Packer.toBlob(doc);
 }
