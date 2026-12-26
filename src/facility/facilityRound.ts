@@ -1,4 +1,4 @@
-import type { FacilityDepartment, FacilityMember, FacilitySettings, ThemeItem } from './facilitySettings';
+import type { FacilityDepartment, FacilityGroup, FacilityMember, FacilitySettings, ThemeItem } from './facilitySettings';
 
 /**
  * A cell's result: ○, ×, or "確認なし" pressed (skip). A cell without a mark is not entered yet;
@@ -22,7 +22,7 @@ export interface RoundPhotoRef {
 
 /**
  * One all-department round. Holds a copy of the settings taken at the start
- * (theme name, items, departments, members), since reloading the settings changes the item IDs.
+ * (theme name, items, groups, departments, members), since reloading the settings changes the item IDs.
  */
 export interface FacilityRound {
   version: 1;
@@ -31,6 +31,12 @@ export interface FacilityRound {
   startedAt: string;
   themeName: string;
   items: ThemeItem[];
+  /**
+   * The visited groups that have a department in the round, in the order of the settings.
+   * Merging another device's round adds its groups at the end.
+   * Absent in rounds started before this field existed.
+   */
+  groups?: FacilityGroup[];
   /** In the order of the settings' departments. */
   departments: FacilityDepartment[];
   members: FacilityMember[];
@@ -62,10 +68,9 @@ export function createFacilityRound(input: CreateRoundInput): FacilityRound | nu
   const theme = settings.themes.find((t) => t.name === themeName);
   if (!theme) return null;
   const selected = new Set(selectedGroups);
-  const visited = new Set(
-    settings.groups.filter((g) => g.visit === 'always' || selected.has(g.name)).map((g) => g.name)
-  );
-  const departments = settings.departments.filter((d) => visited.has(d.group)).map((d) => ({ ...d }));
+  const visited = settings.groups.filter((g) => g.visit === 'always' || selected.has(g.name));
+  const visitedNames = new Set(visited.map((g) => g.name));
+  const departments = settings.departments.filter((d) => visitedNames.has(d.group)).map((d) => ({ ...d }));
   if (departments.length === 0) return null;
   return {
     version: 1,
@@ -73,6 +78,7 @@ export function createFacilityRound(input: CreateRoundInput): FacilityRound | nu
     startedAt: input.startedAt.toISOString(),
     themeName: theme.name,
     items: theme.items.map(copyItem),
+    groups: visited.filter((g) => departments.some((d) => d.group === g.name)).map((g) => ({ ...g })),
     departments,
     members: input.members.map((m) => ({ ...m })),
     marks: {},
@@ -227,6 +233,17 @@ export function departmentsByGroup(round: FacilityRound): { group: string; depar
     groups.set(department.group, [...(groups.get(department.group) ?? []), department]);
   }
   return [...groups].map(([group, departments]) => ({ group, departments }));
+}
+
+/**
+ * The report's blocks: the departments of the groups visited every time, then those of the groups
+ * picked for this round. One block of all departments when either is empty or a department's visit mode is unknown.
+ */
+export function reportBlocks(round: FacilityRound): FacilityDepartment[][] {
+  const visits = new Map(round.groups?.map((g) => [g.name, g.visit]));
+  if (round.departments.some((d) => !visits.has(d.group))) return [round.departments];
+  const blocks = (['always', 'select'] as const).map((visit) => round.departments.filter((d) => visits.get(d.group) === visit));
+  return blocks.every((departments) => departments.length > 0) ? blocks : [round.departments];
 }
 
 export function roundProgress(round: FacilityRound): Progress {
