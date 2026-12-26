@@ -111,6 +111,12 @@ describe('帳票のまとまり', () => {
     expect(texts(xml).filter((t) => t.startsWith('感染対策ラウンド'))).toHaveLength(1);
   });
 
+  it('部署が 1 つも無いラウンドでも、見出しと総評を出す', async () => {
+    const t = texts(await documentXml(round({ departments: [], photos: [] })));
+    expect(t).toContain('感染対策ラウンド　環境');
+    expect(t).toContain('総評');
+  });
+
   it('写真の無いまとまりは表だけを出す', async () => {
     const [first, second] = sectionTexts(await documentXml(round(), { clinic: PIXEL }));
     expect(first.at(-1)).toBe('－');

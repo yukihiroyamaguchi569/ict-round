@@ -237,14 +237,13 @@ export function departmentsByGroup(round: FacilityRound): { group: string; depar
 
 /**
  * The report's blocks: the departments of the groups visited every time, then those of the groups
- * picked for this round; an empty block is left out. One block when a department's visit mode is unknown.
+ * picked for this round. One block of all departments when either is empty or a department's visit mode is unknown.
  */
 export function reportBlocks(round: FacilityRound): FacilityDepartment[][] {
   const visits = new Map(round.groups?.map((g) => [g.name, g.visit]));
   if (round.departments.some((d) => !visits.has(d.group))) return [round.departments];
-  return (['always', 'select'] as const)
-    .map((visit) => round.departments.filter((d) => visits.get(d.group) === visit))
-    .filter((departments) => departments.length > 0);
+  const blocks = (['always', 'select'] as const).map((visit) => round.departments.filter((d) => visits.get(d.group) === visit));
+  return blocks.every((departments) => departments.length > 0) ? blocks : [round.departments];
 }
 
 export function roundProgress(round: FacilityRound): Progress {
