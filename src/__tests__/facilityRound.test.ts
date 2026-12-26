@@ -105,6 +105,10 @@ describe('createFacilityRound', () => {
       startedAt: '2026-11-18T01:02:03.000Z',
       themeName: '手指衛生',
       items: s.themes[0].items,
+      groups: [
+        { name: '病棟', visit: 'always' },
+        { name: '外来', visit: 'select' },
+      ],
       departments: [
         { name: '内科外来', group: '外来' },
         { name: '3階東', group: '病棟' },
