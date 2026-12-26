@@ -68,6 +68,12 @@ describe('parseFacilityRoundExport', () => {
     expect(parseFacilityRoundExport(text(exported()))).toEqual(exported());
   });
 
+  it('グループと回り方も読み戻せる', () => {
+    const groups: FacilityRound['groups'] = [{ name: '病棟', visit: 'always' }];
+    const e = buildFacilityRoundExport({ ...round(), groups }, { p1: IMG1, p2: IMG2 }, NOW);
+    expect(parseFacilityRoundExport(text(e))?.round.groups).toEqual(groups);
+  });
+
   it('知らない欄は落とす', () => {
     expect(parseFacilityRoundExport(text(exported({ extra: 1 })))).toEqual(exported());
   });
