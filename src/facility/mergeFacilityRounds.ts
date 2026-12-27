@@ -1,4 +1,4 @@
-import type { FacilityDepartment, FacilityMember, ThemeItem } from './facilitySettings';
+import type { FacilityDepartment, FacilityGroup, FacilityMember, ThemeItem } from './facilitySettings';
 import {
   departmentComment,
   isApplicable,
@@ -66,6 +66,8 @@ export function mergeFacilityRounds(base: FacilityRound, incoming: FacilityRound
     overallComment: mergeText(base.overallComment, incoming.overallComment),
     photos: [...base.photos.map((p) => ({ ...p })), ...newPhotos],
   };
+  const groups = mergeGroups(base.groups, incoming.groups);
+  if (groups) round.groups = groups;
   const report: MergeReport = {
     addedDepartments: added.map((d) => d.name),
     conflicts: merger.conflicts,
@@ -178,6 +180,22 @@ class CellMerger {
     marks.set(item.id, 'ng');
     this.conflicts.push({ department: departmentName, itemText: item.text });
   }
+}
+
+/**
+ * Groups of this round, then the other device's groups not here; for the same name this round's visit mode
+ * is kept. A round started before the field existed has no groups:
+ * then the other side's are used, so a merged department's group may be missing from the result.
+ */
+function mergeGroups(
+  base: FacilityGroup[] | undefined,
+  incoming: FacilityGroup[] | undefined
+): FacilityGroup[] | undefined {
+  if (!base && !incoming) return undefined;
+  const own = base ?? [];
+  const names = new Set(own.map((g) => g.name));
+  const added = (incoming ?? []).filter((g) => !names.has(g.name));
+  return [...own, ...added].map((g) => ({ ...g }));
 }
 
 /** Members of this round, then the other device's members not here; the same name and role is one person. */

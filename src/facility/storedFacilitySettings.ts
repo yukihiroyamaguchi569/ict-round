@@ -46,7 +46,7 @@ export function parseList<T>(value: unknown, parseItem: (item: unknown) => T | n
   return parsed;
 }
 
-function parseGroup(value: unknown): FacilityGroup | null {
+export function parseGroup(value: unknown): FacilityGroup | null {
   if (!isRecord(value) || typeof value.name !== 'string' || !isVisitMode(value.visit)) return null;
   return { name: value.name, visit: value.visit };
 }

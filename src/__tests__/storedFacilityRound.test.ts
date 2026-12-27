@@ -36,6 +36,43 @@ describe('部署の写真（itemId なし）', () => {
   });
 });
 
+describe('グループと回り方（groups）', () => {
+  const groups = [
+    { name: '病棟', visit: 'always' },
+    { name: '外来', visit: 'select' },
+  ];
+
+  it.each([
+    ['キーが無い', {}],
+    ['値が undefined', { groups: undefined }],
+  ])('%s記録は、無いまま読む（キーを作らない）', (_label, patch) => {
+    const parsed = parseStoredRound({ ...stored(), ...patch });
+    expect(parsed).toEqual(stored());
+    expect(parsed).not.toHaveProperty('groups');
+  });
+
+  it('あれば知らない欄を落として読み、元の値と共有しない', () => {
+    const value = { ...stored(), groups: groups.map((g) => ({ ...g, extra: 1 })) };
+    const parsed = parseStoredRound(value);
+    expect(parsed?.groups).toStrictEqual(groups);
+    expect(parsed?.groups?.[0]).not.toBe(value.groups[0]);
+  });
+
+  it('空の配列は空のまま読む', () => {
+    expect(parseStoredRound({ ...stored(), groups: [] })?.groups).toEqual([]);
+  });
+
+  it.each([
+    ['null', null],
+    ['配列でない', { 病棟: 'always' }],
+    ['名前が無い', [{ visit: 'always' }]],
+    ['回り方が無い', [{ name: '病棟' }]],
+    ['回り方が always / select 以外', [groups[0], { name: '外来', visit: '毎回' }]],
+  ])('%s なら null', (_label, value) => {
+    expect(parseStoredRound({ ...stored(), groups: value })).toBeNull();
+  });
+});
+
 describe('parseStoredRound', () => {
   it('正しい形ならそのまま読み戻す', () => {
     expect(parseStoredRound(stored())).toEqual(stored());
