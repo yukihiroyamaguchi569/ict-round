@@ -1,12 +1,13 @@
 import {
   Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType,
-  Table, TableRow, TableCell, WidthType, ShadingType, TableLayoutType, PageOrientation, VerticalAlign, LineRuleType,
+  Table, TableRow, TableCell, WidthType, ShadingType, TableLayoutType, PageOrientation, VerticalAlign, LineRuleType, SectionType,
 } from 'docx';
 import { getDocxColors, buildPhotoTables, type DocxColors, type PhotoEntry } from '../docx';
-import { CONTENT_W, ITEM_COL_MIN } from '../merge/mergedTableWidths';
+import { ITEM_COL_MIN } from '../merge/mergedTableWidths';
+import { FACILITY_CONTENT_W, FACILITY_PAGE_MARGIN } from './facilityDocxLayout';
 import type { FacilityDepartment } from './facilitySettings';
 import {
-  cellState, complianceRateText, departmentComment, departmentCompliance, type CellState, type FacilityRound,
+  cellState, complianceRateText, departmentComment, departmentCompliance, reportBlocks, type CellState, type FacilityRound,
 } from './facilityRound';
 
 /** Fill of a not-applicable cell. */
@@ -14,11 +15,11 @@ export const NOT_APPLICABLE_FILL = 'D9D9D9';
 /** Width of the item number column. */
 const NUMBER_COL_W = 500;
 /** Department column width when there are few departments. */
-const DEPT_COL_W = 1100;
+const DEPT_COL_W = 850;
 /** Narrower department columns make the names and marks hard to read. */
 const DEPT_COL_MIN = 700;
 /** Departments that fit one table at DEPT_COL_MIN; more are split into further tables. */
-export const FACILITY_TABLE_DEPT_MAX = Math.floor((CONTENT_W - NUMBER_COL_W - ITEM_COL_MIN) / DEPT_COL_MIN);
+export const FACILITY_TABLE_DEPT_MAX = Math.floor((FACILITY_CONTENT_W - NUMBER_COL_W - ITEM_COL_MIN) / DEPT_COL_MIN);
 
 /** Full-width space between a label and its text (a template literal cannot hold it as is). */
 const WIDE_SPACE = '\u3000';
@@ -28,7 +29,7 @@ const WIDE_SPACE = '\u3000';
  */
 const TEXT_LINE = { line: 300, lineRule: LineRuleType.EXACT } as const;
 /** Half-points; marks are large so ○ and × read at a glance. */
-const MARK_SIZE = 36;
+const MARK_SIZE = 28;
 
 const CELL_TEXT: Record<Exclude<CellState, 'notApplicable'>, { text: string; color: string }> = {
   ok: { text: '○', color: '006B3C' },
@@ -92,10 +93,13 @@ function groupRuns(departments: FacilityDepartment[]): FacilityDepartment[][] {
   return runs;
 }
 
+/** `size` is in half-points. The line height is exact (1.4 times the text), as fallback fonts can make it nearly 3 times. */
 function textParagraph(text: string, opts: { size?: number; bold?: boolean; color?: string; center?: boolean } = {}): Paragraph {
+  const size = opts.size ?? 18;
   return new Paragraph({
     alignment: opts.center ? AlignmentType.CENTER : AlignmentType.LEFT,
-    children: [new TextRun({ text, size: opts.size ?? 18, bold: opts.bold, color: opts.color })],
+    spacing: { line: size * 14, lineRule: LineRuleType.EXACT },
+    children: [new TextRun({ text, size, bold: opts.bold, color: opts.color })],
   });
 }
 
@@ -136,8 +140,8 @@ function groupRow(departments: FacilityDepartment[], itemW: number, deptW: numbe
 }
 
 function buildMarkTable(round: FacilityRound, departments: FacilityDepartment[], clr: DocxColors): Table {
-  const deptW = Math.min(DEPT_COL_W, Math.floor((CONTENT_W - NUMBER_COL_W - ITEM_COL_MIN) / departments.length));
-  const itemW = CONTENT_W - NUMBER_COL_W - deptW * departments.length;
+  const deptW = Math.min(DEPT_COL_W, Math.floor((FACILITY_CONTENT_W - NUMBER_COL_W - ITEM_COL_MIN) / departments.length));
+  const itemW = FACILITY_CONTENT_W - NUMBER_COL_W - deptW * departments.length;
   const deptHeader = new TableRow({
     tableHeader: true,
     children: [
@@ -167,7 +171,7 @@ function buildMarkTable(round: FacilityRound, departments: FacilityDepartment[],
     ],
   });
   return new Table({
-    width: { size: CONTENT_W, type: WidthType.DXA },
+    width: { size: FACILITY_CONTENT_W, type: WidthType.DXA },
     columnWidths: [NUMBER_COL_W, itemW, ...departments.map(() => deptW)],
     layout: TableLayoutType.FIXED,
     rows: [groupRow(departments, itemW, deptW, clr), deptHeader, ...itemRows, complianceRow],
@@ -177,7 +181,7 @@ function buildMarkTable(round: FacilityRound, departments: FacilityDepartment[],
 function sectionHeading(text: string, clr: DocxColors): Paragraph {
   return new Paragraph({
     heading: HeadingLevel.HEADING_2,
-    // Keep the heading on the page of what follows it (e.g. 写真 alone at the bottom of a page).
+    // Keep the heading on the page of what follows it (e.g. 総評 alone at the bottom of a page).
     keepNext: true,
     spacing: { before: 240, after: 120 },
     children: [new TextRun({ text, bold: true, size: 24, color: clr.text })],
@@ -227,8 +231,7 @@ function buildComments(round: FacilityRound, clr: DocxColors): Paragraph[] {
   });
   const overall = round.overallComment.trim();
   return [
-    sectionHeading('部署ごとのコメント', clr),
-    ...(comments.length > 0 ? comments : [textParagraph('（なし）', { size: 20, color: clr.textMuted })]),
+    ...(comments.length > 0 ? [sectionHeading('部署ごとのコメント', clr), ...comments] : []),
     sectionHeading('総評', clr),
     ...(overall ? [multiLine(overall, '', clr)] : [textParagraph('（未記入）', { size: 20, color: clr.textMuted })]),
   ];
@@ -252,24 +255,41 @@ export function facilityPhotoEntries(round: FacilityRound, photoDataUrls: Record
   });
 }
 
-/** The report of one all-department round: A4 landscape, header, mark tables, comments, overall comment, photos. */
-export async function buildFacilityDocxBlob(round: FacilityRound, photoDataUrls: Record<string, string>): Promise<Blob> {
-  const clr = getDocxColors();
-  const tables = splitDepartments(round.departments).flatMap((departments) => [
-    buildMarkTable(round, departments, clr),
+/** The mark tables of one block of departments, then the photos of those departments. */
+function buildBlock(round: FacilityRound, departments: FacilityDepartment[], photoDataUrls: Record<string, string>, clr: DocxColors): (Paragraph | Table)[] {
+  const tables = splitDepartments(departments).flatMap((chunk) => [
+    buildMarkTable(round, chunk, clr),
     new Paragraph({ spacing: { after: 120 }, children: [] }),
   ]);
-  const photos = facilityPhotoEntries(round, photoDataUrls);
+  return [...tables, ...buildPhotoTables(facilityPhotoEntries({ ...round, departments }, photoDataUrls), clr, FACILITY_CONTENT_W)];
+}
+
+/**
+ * The report of one all-department round: A4 landscape, header, then per block (reportBlocks) its mark tables
+ * and photos, each block from a new page, and last the comments and the overall comment.
+ */
+export async function buildFacilityDocxBlob(round: FacilityRound, photoDataUrls: Record<string, string>): Promise<Blob> {
+  const clr = getDocxColors();
+  const blocks = reportBlocks(round);
   const doc = new Document({
-    sections: [{
-      properties: { page: { size: { orientation: PageOrientation.LANDSCAPE } } },
-      children: [
-        ...buildHeader(round, clr),
-        ...tables,
-        ...buildComments(round, clr),
-        ...(photos.length > 0 ? [sectionHeading('写真', clr), ...buildPhotoTables(photos, clr, CONTENT_W)] : []),
-      ],
-    }],
+    sections: blocks.map((departments, i) => {
+      const block = buildBlock(round, departments, photoDataUrls, clr);
+      const isLast = i === blocks.length - 1;
+      return {
+        properties: {
+          type: SectionType.NEXT_PAGE,
+          page: {
+            size: { orientation: PageOrientation.LANDSCAPE },
+            margin: { top: FACILITY_PAGE_MARGIN, right: FACILITY_PAGE_MARGIN, bottom: FACILITY_PAGE_MARGIN, left: FACILITY_PAGE_MARGIN },
+          },
+        },
+        children: [
+          ...(i === 0 ? buildHeader(round, clr) : []),
+          // The section break is a paragraph of its own; a blank one before it could spill onto an empty page.
+          ...(isLast ? [...block, ...buildComments(round, clr)] : block.slice(0, -1)),
+        ],
+      };
+    }),
   });
   return Packer.toBlob(doc);
 }
