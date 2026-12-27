@@ -225,8 +225,10 @@ describe('buildFacilityDocxBlob', () => {
     }
   });
 
-  it('写真の表は横向きの本文幅いっぱいに 3 列で広げる', async () => {
-    const xml = await documentXml(await buildFacilityDocxBlob(round(), { p1: PIXEL }));
+  it('表の下の写真の表は、横向きの本文幅いっぱいに 3 列で広げる', async () => {
+    // 14 departments: too many to narrow the mark table and put the photo beside it.
+    const wide = round({ departments: [...round().departments, ...departments(11)] });
+    const xml = await documentXml(await buildFacilityDocxBlob(wide, { p1: PIXEL }));
     const photoTable = [...xml.matchAll(/<w:tbl>(.*?)<\/w:tbl>/g)].map(([, t]) => t).at(-1) ?? '';
     expect(photoTable).toContain('<w:tblW w:type="dxa" w:w="15398"/>');
     expect([...photoTable.matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].map(([, w]) => Number(w))).toEqual([5133, 5133, 5132]);

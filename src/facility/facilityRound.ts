@@ -246,6 +246,17 @@ export function reportBlocks(round: FacilityRound): FacilityDepartment[][] {
   return blocks.every((departments) => departments.length > 0) ? blocks : [round.departments];
 }
 
+/** Consecutive departments of the same group. */
+export function groupRuns(departments: FacilityDepartment[]): FacilityDepartment[][] {
+  const runs: FacilityDepartment[][] = [];
+  for (const d of departments) {
+    const last = runs.at(-1);
+    if (last && last[0].group === d.group) last.push(d);
+    else runs.push([d]);
+  }
+  return runs;
+}
+
 export function roundProgress(round: FacilityRound): Progress {
   return round.departments.reduce<Progress>(
     (sum, d) => {
