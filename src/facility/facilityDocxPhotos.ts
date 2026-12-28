@@ -1,22 +1,35 @@
 import {
   AlignmentType, BorderStyle, ImageRun, LineRuleType, Paragraph, Table, TableCell, TableLayoutType, TableRow, TextRun, WidthType,
 } from 'docx';
-import { base64ToUint8Array, fitContain, type DocxColors, type PhotoEntry } from '../docx';
+import { base64ToUint8Array, type DocxColors, type PhotoEntry } from '../docx';
 import { groupRuns, isApplicable, type FacilityRound } from './facilityRound';
 import {
   BESIDE_TABLE_W, FACILITY_CONTENT_H, FACILITY_CONTENT_W, MARK_SIZE, TABLE_TEXT_SIZE, exactLine, type MarkTableColumns,
 } from './facilityDocxLayout';
 
-/** Photos beside the mark table: two columns, right of a gap. */
-const PHOTO_COLS = 2;
+/** Columns of a photo table, and the box (pixels at 96 dpi) each photo is fitted into. */
+interface PhotoGrid {
+  cols: number;
+  colW: number;
+  box: { width: number; height: number };
+}
+
+/** Space between the mark table and the photos on its right. */
 const GAP = 170;
-const PHOTO_COL_W = Math.floor((FACILITY_CONTENT_W - BESIDE_TABLE_W - GAP) / PHOTO_COLS);
+const BESIDE_COLS = 2;
+/** Photos beside the mark table: two columns, 3.1 x 4.1 cm each. */
+const BESIDE_GRID: PhotoGrid = {
+  cols: BESIDE_COLS,
+  colW: Math.floor((FACILITY_CONTENT_W - BESIDE_TABLE_W - GAP) / BESIDE_COLS),
+  box: { width: 117, height: 155 },
+};
+const BELOW_COLS = 8;
+/** Photos below the mark table: eight columns, 3.2 x 3.3 cm each, so an overall comment of a few lines still fits under them. */
+const BELOW_GRID: PhotoGrid = { cols: BELOW_COLS, colW: Math.floor(FACILITY_CONTENT_W / BELOW_COLS), box: { width: 121, height: 124 } };
 const PHOTO_CELL_MARGIN = 40;
 const PHOTO_CELL_BOTTOM = 100;
 /** Half-points of the department name and the comment of a photo. */
 const PHOTO_TEXT_SIZE = 16;
-/** A photo is fitted into 3.1 x 4.1 cm (pixels at 96 dpi). */
-const PHOTO_BOX = { width: 117, height: 155 };
 const TWIPS_PER_PIXEL = 15;
 
 /** Title (one line), date, legend and the spacing around them, as drawn with a tall fallback font. */
@@ -29,17 +42,15 @@ const ROW_BORDER = 15;
 /** Left and right margin of a cell when the table sets none (Word's own). */
 const DEFAULT_CELL_MARGIN = 108;
 
-/** Photos below the mark table (buildPhotoTables): three columns, text lines as high as their font makes them. */
-const BELOW_COLS = 3;
-const BELOW_LABEL_SIZE = 16;
-const BELOW_COMMENT_SIZE = 20;
-/** Line height over font size with a tall fallback font (2 as drawn). */
-const FREE_LINE_RATIO = 2.1;
-const BELOW_PARAGRAPH_SPACING = 40;
-/** What the line of an inline image takes below the image. */
-const IMAGE_DESCENT = 45;
-/** The empty paragraph after each row of photos. */
-const BELOW_ROW_GAP = 325;
+/** Height of the empty paragraph that keeps two tables apart. */
+const TABLE_GAP = 160;
+/** Height of the paragraph that ends a cell or breaks the page. */
+const TINY_LINE = 20;
+/** A line of the comments, and the spacing after each comment, as in multiLine. */
+const COMMENT_LINE = 300;
+const COMMENT_SPACING = 80;
+/** A section heading with the spacing around it. */
+const HEADING_H = 240 + exactLine(24) + 120;
 
 /** Kept free at the bottom of the page (about 1 cm): the section break's paragraph and what the estimates miss. */
 const RESERVE_H = 600;
@@ -80,40 +91,43 @@ export function estimateMarkTableHeight({ departments, items }: FacilityRound, c
   return itemRows.reduce((sum, h) => sum + h, headerAndRate);
 }
 
-/** The photo's size in the box, keeping its proportions; 4:3 when its size is unknown. */
-function photoSize({ photo }: PhotoEntry): { width: number; height: number } {
+/** The photo's size in the grid's box, keeping its proportions; 4:3 when its size is unknown. */
+function photoSize({ photo }: PhotoEntry, { box }: PhotoGrid): { width: number; height: number } {
   const { width, height } = photo.width && photo.height ? { width: photo.width, height: photo.height } : { width: 4, height: 3 };
-  const scale = Math.min(PHOTO_BOX.width / width, PHOTO_BOX.height / height);
+  const scale = Math.min(box.width / width, box.height / height);
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }
 
-function photoRows(entries: PhotoEntry[], cols = PHOTO_COLS): PhotoEntry[][] {
+function photoRows(entries: PhotoEntry[], { cols }: PhotoGrid): PhotoEntry[][] {
   return Array.from({ length: Math.ceil(entries.length / cols) }, (_, i) => entries.slice(i * cols, (i + 1) * cols));
 }
 
-function estimatePhotoHeight(entry: PhotoEntry): number {
-  const linesIn = (text: string) => estimateLines(text, PHOTO_TEXT_SIZE, PHOTO_COL_W - PHOTO_CELL_MARGIN * 2);
+function estimatePhotoHeight(entry: PhotoEntry, grid: PhotoGrid): number {
+  const linesIn = (text: string) => estimateLines(text, PHOTO_TEXT_SIZE, grid.colW - PHOTO_CELL_MARGIN * 2);
   const lines = linesIn(entry.label) + (entry.photo.comment ? linesIn(entry.photo.comment) : 0);
-  return lines * exactLine(PHOTO_TEXT_SIZE) + photoSize(entry).height * TWIPS_PER_PIXEL + PHOTO_CELL_BOTTOM;
+  return lines * exactLine(PHOTO_TEXT_SIZE) + photoSize(entry, grid).height * TWIPS_PER_PIXEL + PHOTO_CELL_BOTTOM;
+}
+
+function estimatePhotosHeight(entries: PhotoEntry[], grid: PhotoGrid): number {
+  return photoRows(entries, grid).reduce((sum, row) => sum + Math.max(...row.map((entry) => estimatePhotoHeight(entry, grid))), 0);
 }
 
 /** Estimated height of the photos beside a mark table. */
 export function estimatePhotosBesideHeight(entries: PhotoEntry[]): number {
-  return photoRows(entries).reduce((sum, row) => sum + Math.max(...row.map(estimatePhotoHeight)), 0);
+  return estimatePhotosHeight(entries, BESIDE_GRID);
 }
 
-function estimatePhotoBelowHeight({ label, photo }: PhotoEntry): number {
-  const textH = (text: string, size: number) =>
-    estimateLines(text, size, Math.floor(FACILITY_CONTENT_W / BELOW_COLS) - DEFAULT_CELL_MARGIN * 2) * size * 10 * FREE_LINE_RATIO;
-  const imageH = fitContain(photo.width, photo.height).height * TWIPS_PER_PIXEL + IMAGE_DESCENT;
-  const commentH = photo.comment ? textH(photo.comment, BELOW_COMMENT_SIZE) : 0;
-  return textH(label, BELOW_LABEL_SIZE) + imageH + commentH + BELOW_PARAGRAPH_SPACING * 2;
-}
-
-/** Estimated height of the photos below a mark table (buildPhotoTables), with the gap after each row. */
+/** Estimated height of the photos below a mark table (buildPhotosBelow), with the empty paragraph that sets them apart from another table. */
 export function estimatePhotosBelowHeight(entries: PhotoEntry[]): number {
-  return photoRows(entries, BELOW_COLS)
-    .reduce((sum, row) => sum + Math.max(...row.map(estimatePhotoBelowHeight)) + ROW_BORDER + BELOW_ROW_GAP, 0);
+  return entries.length === 0 ? 0 : estimatePhotosHeight(entries, BELOW_GRID) + TABLE_GAP;
+}
+
+/** Estimated height of the department comments (with their prefix) and the overall comment, with their headings. */
+export function estimateCommentsHeight(comments: string[], overall: string): number {
+  const textH = (text: string) =>
+    text.split('\n').reduce((sum, line) => sum + estimateLines(line, 20, FACILITY_CONTENT_W) * COMMENT_LINE, COMMENT_SPACING);
+  // An overall comment left empty is one line of "not entered".
+  return comments.reduce((sum, text) => sum + textH(text), comments.length > 0 ? HEADING_H : 0) + HEADING_H + textH(overall);
 }
 
 /** Whether content of this estimated height fits the rest of the page. */
@@ -128,7 +142,7 @@ export function fitsPage(height: number, { usedH, reserveH = RESERVE_H }: PageSt
 export function countPhotosBeside(entries: PhotoEntry[], tableH: number, start: PageStart): number {
   if (!fitsPage(tableH, start)) return 0;
   let count = 0;
-  while (count < entries.length && fitsPage(estimatePhotosBesideHeight(entries.slice(0, count + PHOTO_COLS)), start)) count += PHOTO_COLS;
+  while (count < entries.length && fitsPage(estimatePhotosBesideHeight(entries.slice(0, count + BESIDE_COLS)), start)) count += BESIDE_COLS;
   return Math.min(count, entries.length);
 }
 
@@ -137,7 +151,7 @@ const NO_BORDERS = { top: NONE, bottom: NONE, left: NONE, right: NONE, insideHor
 
 /** A cell has to end with a paragraph after a table; this one takes almost no height. */
 function endOfCell(): Paragraph {
-  return new Paragraph({ spacing: { line: 20, lineRule: LineRuleType.EXACT }, children: [] });
+  return new Paragraph({ spacing: { line: TINY_LINE, lineRule: LineRuleType.EXACT }, children: [] });
 }
 
 function smallText(text: string, color: string, bold = false): Paragraph {
@@ -149,22 +163,22 @@ function smallText(text: string, color: string, bold = false): Paragraph {
 }
 
 /** The photo itself; nothing when its image cannot be decoded, as in buildPhotoTables. */
-function image(entry: PhotoEntry): Paragraph[] {
+function image(entry: PhotoEntry, grid: PhotoGrid): Paragraph[] {
   try {
-    const run = new ImageRun({ data: base64ToUint8Array(entry.photo.dataUrl), transformation: photoSize(entry), type: 'jpg' });
+    const run = new ImageRun({ data: base64ToUint8Array(entry.photo.dataUrl), transformation: photoSize(entry, grid), type: 'jpg' });
     return [new Paragraph({ alignment: AlignmentType.CENTER, children: [run] })];
   } catch {
     return [];
   }
 }
 
-function photoCell(entry: PhotoEntry | undefined, clr: DocxColors): TableCell {
+function photoCell(entry: PhotoEntry | undefined, grid: PhotoGrid, clr: DocxColors): TableCell {
   return new TableCell({
-    width: { size: PHOTO_COL_W, type: WidthType.DXA },
+    width: { size: grid.colW, type: WidthType.DXA },
     margins: { left: PHOTO_CELL_MARGIN, right: PHOTO_CELL_MARGIN, bottom: PHOTO_CELL_BOTTOM },
     children: entry ? [
       smallText(entry.label, clr.primary, true),
-      ...image(entry),
+      ...image(entry, grid),
       ...(entry.photo.comment ? [smallText(entry.photo.comment, clr.text)] : []),
     ] : [endOfCell()],
   });
@@ -180,20 +194,36 @@ function borderlessTable(columnWidths: number[], rows: TableRow[]): Table {
   });
 }
 
+function photoTable(entries: PhotoEntry[], grid: PhotoGrid, clr: DocxColors): Table {
+  const cells = Array.from({ length: grid.cols }, (_, i) => i);
+  return borderlessTable(
+    cells.map(() => grid.colW),
+    photoRows(entries, grid).map((row) => new TableRow({ cantSplit: true, children: cells.map((i) => photoCell(row[i], grid, clr)) })),
+  );
+}
+
+/** The photos that do not go beside the mark table. */
+export function buildPhotosBelow(entries: PhotoEntry[], clr: DocxColors): Table {
+  return photoTable(entries, BELOW_GRID, clr);
+}
+
+/** Keeps two tables apart (Word joins adjacent ones). */
+export function tableGap(): Paragraph {
+  return new Paragraph({ spacing: { line: TABLE_GAP, lineRule: LineRuleType.EXACT }, children: [] });
+}
+
+/** Starts a new page and takes almost no height on it. */
+export function pageBreak(): Paragraph {
+  return new Paragraph({ pageBreakBefore: true, spacing: { line: TINY_LINE, lineRule: LineRuleType.EXACT }, children: [] });
+}
+
 /** A borderless outer table: the mark table on the left, the photos in two columns on the right. */
 export function buildBesideTable(markTable: Table, entries: PhotoEntry[], clr: DocxColors): Table {
-  const photos = borderlessTable(
-    Array.from({ length: PHOTO_COLS }, () => PHOTO_COL_W),
-    photoRows(entries).map((row) => new TableRow({
-      cantSplit: true,
-      children: Array.from({ length: PHOTO_COLS }, (_, i) => photoCell(row[i], clr)),
-    })),
-  );
   const widths = [BESIDE_TABLE_W, FACILITY_CONTENT_W - BESIDE_TABLE_W];
   const outerCell = (table: Table, width: number, left: number) => new TableCell({
     width: { size: width, type: WidthType.DXA },
     margins: { left, right: 0 },
     children: [table, endOfCell()],
   });
-  return borderlessTable(widths, [new TableRow({ children: [outerCell(markTable, widths[0], 0), outerCell(photos, widths[1], GAP)] })]);
+  return borderlessTable(widths, [new TableRow({ children: [outerCell(markTable, widths[0], 0), outerCell(photoTable(entries, BESIDE_GRID, clr), widths[1], GAP)] })]);
 }

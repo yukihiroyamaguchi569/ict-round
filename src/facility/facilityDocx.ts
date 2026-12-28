@@ -2,15 +2,15 @@ import {
   Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType,
   Table, TableRow, TableCell, WidthType, ShadingType, TableLayoutType, PageOrientation, VerticalAlign, LineRuleType, SectionType,
 } from 'docx';
-import { getDocxColors, buildPhotoTables, type DocxColors, type PhotoEntry } from '../docx';
+import { getDocxColors, type DocxColors, type PhotoEntry } from '../docx';
 import { ITEM_COL_MIN } from '../merge/mergedTableWidths';
 import {
   DEPT_COL_W, FACILITY_CONTENT_W, FACILITY_PAGE_MARGIN, MARK_SIZE, NUMBER_COL_W, TABLE_TEXT_SIZE, besideColumns, exactLine,
   type MarkTableColumns,
 } from './facilityDocxLayout';
 import {
-  CONTINUED_RESERVE_H, buildBesideTable, countPhotosBeside, estimateHeaderHeight, estimateMarkTableHeight, estimatePhotosBelowHeight,
-  estimatePhotosBesideHeight, fitsPage, type PageStart,
+  CONTINUED_RESERVE_H, buildBesideTable, buildPhotosBelow, countPhotosBeside, estimateCommentsHeight, estimateHeaderHeight,
+  estimateMarkTableHeight, estimatePhotosBelowHeight, estimatePhotosBesideHeight, fitsPage, pageBreak, tableGap, type PageStart,
 } from './facilityDocxPhotos';
 import type { FacilityDepartment } from './facilitySettings';
 import {
@@ -179,7 +179,7 @@ function sectionHeading(text: string, clr: DocxColors): Paragraph {
     heading: HeadingLevel.HEADING_2,
     // Keep the heading on the page of what follows it (e.g. 総評 alone at the bottom of a page).
     keepNext: true,
-    spacing: { before: 240, after: 120 },
+    spacing: { before: 240, after: 120, line: exactLine(24), lineRule: LineRuleType.EXACT },
     children: [new TextRun({ text, bold: true, size: 24, color: clr.text })],
   });
 }
@@ -214,26 +214,31 @@ function buildHeader(round: FacilityRound, clr: DocxColors): Paragraph[] {
   ];
 }
 
-/** One paragraph; the lines after the first are line breaks inside it, so they stay with the prefix. */
-function multiLine(text: string, prefix: string, clr: DocxColors): Paragraph {
+/** One paragraph; the lines after the first are line breaks inside it, so they stay together. */
+function multiLine(text: string, clr: DocxColors): Paragraph {
   return new Paragraph({
     spacing: { after: 80, ...TEXT_LINE },
     children: text.split('\n').map((line, i) =>
-      new TextRun({ text: i === 0 ? `${prefix}${line}` : line, break: i === 0 ? undefined : 1, size: 20, color: clr.text })
+      new TextRun({ text: line, break: i === 0 ? undefined : 1, size: 20, color: clr.text })
     ),
   });
 }
 
-function buildComments(round: FacilityRound, clr: DocxColors): Paragraph[] {
-  const comments = round.departments.flatMap((d) => {
+/** The comment of each department that has one, with the department's name. */
+function commentTexts(round: FacilityRound): string[] {
+  return round.departments.flatMap((d) => {
     const text = departmentComment(round, d.name).trim();
-    return text ? [multiLine(text, `・${d.name}${WIDE_SPACE}`, clr)] : [];
+    return text ? [`・${d.name}${WIDE_SPACE}${text}`] : [];
   });
+}
+
+function buildComments(round: FacilityRound, clr: DocxColors): Paragraph[] {
+  const comments = commentTexts(round).map((text) => multiLine(text, clr));
   const overall = round.overallComment.trim();
   return [
     ...(comments.length > 0 ? [sectionHeading('部署ごとのコメント', clr), ...comments] : []),
     sectionHeading('総評', clr),
-    ...(overall ? [multiLine(overall, '', clr)] : [textParagraph('（未記入）', { size: 20, color: clr.textMuted })]),
+    ...(overall ? [multiLine(overall, clr)] : [textParagraph('（未記入）', { size: 20, color: clr.textMuted })]),
   ];
 }
 
@@ -262,11 +267,32 @@ function countBeside(round: FacilityRound, photos: PhotoEntry[], start: PageStar
   return columns && photos.length > 0 ? countPhotosBeside(photos, estimateMarkTableHeight(round, columns), start) : 0;
 }
 
-/** Whether the block's mark table, as buildBlock draws it, fits the page from `start`. */
-function markTableFits(round: FacilityRound, photos: PhotoEntry[], start: PageStart): boolean {
+/** Estimated height of the block with this many of its photos beside the table, whose departments fit one table. */
+function blockHeight(round: FacilityRound, photos: PhotoEntry[], beside: number): number {
   const count = round.departments.length;
-  return countBeside(round, photos, start) > 0
-    || (count <= FACILITY_TABLE_DEPT_MAX && fitsPage(estimateMarkTableHeight(round, fullColumns(count)), start));
+  const columns = beside > 0 ? besideColumns(count) : null;
+  return Math.max(estimateMarkTableHeight(round, columns ?? fullColumns(count)), estimatePhotosBesideHeight(photos.slice(0, beside)))
+    + estimatePhotosBelowHeight(photos.slice(beside));
+}
+
+/**
+ * How many photos go beside the block's mark table: the most with which the whole block and the `tailH` after it fit the
+ * page (`fits`); when there is no such number, as many as the page allows.
+ */
+function placePhotos(round: FacilityRound, photos: PhotoEntry[], start: PageStart, tailH: number): { beside: number; fits: boolean } {
+  if (round.departments.length > FACILITY_TABLE_DEPT_MAX) return { beside: 0, fits: false };
+  const most = countBeside(round, photos, start);
+  for (let beside = most; beside >= 0; beside--) {
+    if (fitsPage(blockHeight(round, photos, beside) + tailH, start)) return { beside, fits: true };
+  }
+  return { beside: most, fits: false };
+}
+
+/** A block of the report: `round` holds its departments only, `tailH` is the height of what has to follow it on its page. */
+interface Block {
+  round: FacilityRound;
+  photos: PhotoEntry[];
+  tailH: number;
 }
 
 /**
@@ -274,40 +300,31 @@ function markTableFits(round: FacilityRound, photos: PhotoEntry[], start: PageSt
  * Null when it starts a new page: the first block fits its page, its end cannot be told (its table fills more
  * than a page or its photos more than the second), or the second block's table may not fit under the photos.
  */
-function continuedStart(first: FacilityRound, second: FacilityRound, photoDataUrls: Record<string, string>, firstStart: PageStart): PageStart | null {
-  const photos = facilityPhotoEntries(first, photoDataUrls);
-  const beside = countBeside(first, photos, firstStart);
-  const columns = besideColumns(first.departments.length);
-  if (!columns || beside === 0 || beside === photos.length) return null;
-  const usedH = estimatePhotosBelowHeight(photos.slice(beside));
-  const besideH = Math.max(estimateMarkTableHeight(first, columns), estimatePhotosBesideHeight(photos.slice(0, beside)));
-  if (fitsPage(besideH + usedH, firstStart)) return null;
-  const start = { usedH, reserveH: CONTINUED_RESERVE_H };
-  return markTableFits(second, facilityPhotoEntries(second, photoDataUrls), start) ? start : null;
-}
-
-/** Starts a new page and takes almost no height on it. */
-function pageBreak(): Paragraph {
-  return new Paragraph({ pageBreakBefore: true, spacing: { line: 20, lineRule: LineRuleType.EXACT }, children: [] });
+function continuedStart(first: Block, second: Block, firstStart: PageStart): PageStart | null {
+  const { beside, fits } = placePhotos(first.round, first.photos, firstStart, first.tailH);
+  if (fits || beside === 0 || beside === first.photos.length) return null;
+  const start = { usedH: estimatePhotosBelowHeight(first.photos.slice(beside)), reserveH: CONTINUED_RESERVE_H };
+  const placed = placePhotos(second.round, second.photos, start, second.tailH);
+  if (placed.fits || placed.beside > 0) return start;
+  // The table alone, over the whole width.
+  return second.round.departments.length <= FACILITY_TABLE_DEPT_MAX && fitsPage(blockHeight(second.round, [], 0), start) ? start : null;
 }
 
 /**
- * The mark tables and photos of one block; `round` holds the departments of the block only. When the table can be narrowed and
- * fits the page, the photos go beside it as far as the page allows and the rest below, from a new page with `breakBelow`;
- * otherwise all go below.
+ * The mark tables and photos of one block. When the table can be narrowed and fits the page, photos go beside it (placePhotos)
+ * and the rest below, from a new page with `breakBelow`; otherwise all go below.
  */
-function buildBlock(
-  round: FacilityRound, photoDataUrls: Record<string, string>, clr: DocxColors, { start, breakBelow = false }: { start: PageStart; breakBelow?: boolean },
-): (Paragraph | Table)[] {
+function buildBlock({ round, photos, tailH }: Block, start: PageStart, breakBelow: boolean, clr: DocxColors): (Paragraph | Table)[] {
   const { departments } = round;
-  const photos = facilityPhotoEntries(round, photoDataUrls);
-  const spacer = () => new Paragraph({ spacing: { after: 120 }, children: [] });
   const columns = besideColumns(departments.length);
-  const beside = countBeside(round, photos, start);
+  const { beside } = placePhotos(round, photos, start, tailH);
   const tables = columns && beside > 0
-    ? [buildBesideTable(buildMarkTable(round, departments, columns, clr), photos.slice(0, beside), clr), breakBelow ? pageBreak() : spacer()]
-    : splitDepartments(departments).flatMap((chunk) => [buildMarkTable(round, chunk, fullColumns(chunk.length), clr), spacer()]);
-  return [...tables, ...buildPhotoTables(photos.slice(beside), clr, FACILITY_CONTENT_W)];
+    ? [buildBesideTable(buildMarkTable(round, departments, columns, clr), photos.slice(0, beside), clr)]
+    : splitDepartments(departments).flatMap((chunk, i) => [
+      ...(i > 0 ? [tableGap()] : []), buildMarkTable(round, chunk, fullColumns(chunk.length), clr),
+    ]);
+  const below = photos.slice(beside);
+  return below.length === 0 ? tables : [...tables, breakBelow ? pageBreak() : tableGap(), buildPhotosBelow(below, clr)];
 }
 
 /**
@@ -318,12 +335,16 @@ function buildBlock(
 export async function buildFacilityDocxBlob(round: FacilityRound, photoDataUrls: Record<string, string>): Promise<Blob> {
   const clr = getDocxColors();
   const firstStart = { usedH: estimateHeaderHeight(reportTitle(round), membersLine(round)) };
-  const blocks = reportBlocks(round).map((departments) => ({ ...round, departments }));
-  const continued = blocks.length === 2 ? continuedStart(blocks[0], blocks[1], photoDataUrls, firstStart) : null;
+  const commentsH = estimateCommentsHeight(commentTexts(round), round.overallComment.trim());
+  const blocks = reportBlocks(round).map((departments, i, all): Block => {
+    const ofBlock = { ...round, departments };
+    return { round: ofBlock, photos: facilityPhotoEntries(ofBlock, photoDataUrls), tailH: i === all.length - 1 ? commentsH : 0 };
+  });
+  const continued = blocks.length === 2 ? continuedStart(blocks[0], blocks[1], firstStart) : null;
   const bodies = blocks.map((block, i) => (i === 0
-    ? buildBlock(block, photoDataUrls, clr, { start: firstStart, breakBelow: continued !== null })
-    : buildBlock(block, photoDataUrls, clr, { start: continued ?? { usedH: 0 } })));
-  const sections = continued === null ? bodies : [bodies.flat()];
+    ? buildBlock(block, firstStart, continued !== null, clr)
+    : buildBlock(block, continued ?? { usedH: 0 }, false, clr)));
+  const sections = continued === null ? bodies : [[...bodies[0], tableGap(), ...bodies[1]]];
   const doc = new Document({
     sections: sections.map((body, i) => ({
       properties: {
@@ -336,7 +357,8 @@ export async function buildFacilityDocxBlob(round: FacilityRound, photoDataUrls:
       children: [
         ...(i === 0 ? buildHeader(round, clr) : []),
         // The section break is a paragraph of its own; a blank one before it could spill onto an empty page.
-        ...(i === sections.length - 1 ? [...body, ...buildComments(round, clr)] : body.slice(0, -1)),
+        ...body,
+        ...(i === sections.length - 1 ? buildComments(round, clr) : []),
       ],
     })),
   });
