@@ -73,6 +73,38 @@ describe('reportBlocks', () => {
       expect(names(round({ departments: onlyGroup(group) }))).toEqual([expected]);
     });
 
+  describe('「毎回」の部署が無いとき', () => {
+    const PICKED_WARD: FacilityGroup = { name: '病棟', visit: 'select' };
+    const CLINICS: FacilityGroup = { name: '内科系外来', visit: 'select' };
+
+    it('グループ名に「外来」を含む部署を 2 つ目にし、中の順番はラウンドのまま', () => {
+      const departments = [
+        { name: '内科', group: '内科系外来' }, { name: '検査室', group: '検査' }, ...round().departments,
+      ];
+      expect(names(round({ groups: [CLINICS, LAB, CLINIC, PICKED_WARD], departments })))
+        .toEqual([['検査室', 'A病棟', 'B病棟'], ['内科', 'C外来', 'D外来']]);
+    });
+
+    it('部署名の「外来」では分けない', () => {
+      const departments = [{ name: '外来検査室', group: '検査' }, { name: 'A病棟', group: '病棟' }];
+      expect(names(round({ groups: [LAB, PICKED_WARD], departments }))).toEqual([['外来検査室', 'A病棟']]);
+    });
+
+    it('「外来」のグループだけなら 1 つ', () => {
+      const departments = [{ name: '内科', group: '内科系外来' }, { name: 'C外来', group: '外来' }];
+      expect(names(round({ groups: [CLINICS, CLINIC], departments }))).toEqual([['内科', 'C外来']]);
+    });
+
+    it('回り方が分からない部署があれば、全部署で 1 つ', () => {
+      expect(names(round({ groups: [CLINIC] }))).toEqual([['C外来', 'A病棟', 'D外来', 'B病棟']]);
+    });
+  });
+
+  it('「毎回」の部署があれば、グループ名の「外来」では分けない', () => {
+    const groups: FacilityGroup[] = [{ name: '病棟', visit: 'select' }, { name: '外来', visit: 'always' }];
+    expect(names(round({ groups }))).toEqual([['C外来', 'D外来'], ['A病棟', 'B病棟']]);
+  });
+
   it.each([['無い', undefined], ['空', []], ['一部だけ', [WARD]]])('groups が%sなら、推測せず全部署で 1 つ', (_, groups) => {
     expect(names(round({ groups }))).toEqual([['C外来', 'A病棟', 'D外来', 'B病棟']]);
   });
