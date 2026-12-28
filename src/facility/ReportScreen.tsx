@@ -5,6 +5,9 @@ import { ReportExportButton, ReportExportNotices } from '../components/ReportExp
 import RoundImportCard from './RoundImportCard';
 import type { ImportOutcome } from './useRoundImport';
 
+/** Same wording whether the button shares or downloads. */
+const EXPORT_LABEL = 'ワードに出力';
+
 interface Props {
   round: FacilityRound;
   /** Photo images by id; null while they are being read. */
@@ -28,13 +31,13 @@ export default function ReportScreen({ round, photoData, importing, importOutcom
       <div className="card p-5 space-y-3">
         <div className="flex items-center gap-3">
           <h2 ref={heading} tabIndex={-1} className="flex-1 text-xl font-extrabold text-text focus:outline-none">
-            帳票
+            出力
           </h2>
-          <ReportExportButton file={file} />
+          <ReportExportButton file={file} label={EXPORT_LABEL} />
         </div>
         <p className="text-sm text-text-muted">書き出した Word が、この端末の記録の控えになります。ほかの端末で取り込むこともできます。</p>
       </div>
-      <ReportExportNotices buildError={file.buildError} shareFailed={file.shareFailed} />
+      <ReportExportNotices buildError={file.buildError} shareFailed={file.shareFailed} label={EXPORT_LABEL} />
       <RoundImportCard importing={importing} outcome={importOutcome} onFile={onImport} />
 
       {departmentsByGroup(round).map(({ group, departments }) => (

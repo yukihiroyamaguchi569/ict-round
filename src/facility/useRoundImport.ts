@@ -16,7 +16,7 @@ type FileFailure = Extract<LoadFacilityRoundResult, { ok: false }>['reason'];
 const FILE_FAILURE_MESSAGES: Record<FileFailure, string> = {
   'too-large': 'ファイルが大きすぎるため、取り込めませんでした（50MB まで）。',
   'not-docx': 'Word のファイル（.docx）ではないため、取り込めませんでした。',
-  'no-round-data': 'このファイルにはラウンドの記録が入っていません。ほかの端末の帳票の画面で書き出した Word を選んでください。',
+  'no-round-data': 'このファイルにはラウンドの記録が入っていません。ほかの端末の「出力」の画面で書き出した Word を選んでください。',
 };
 
 export function fileFailureMessage(reason: FileFailure): string {

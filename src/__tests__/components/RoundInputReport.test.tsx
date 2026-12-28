@@ -69,7 +69,7 @@ async function openReport() {
   open.value.close();
   render(<RoundInputScreen roster={null} roundId="r1" onBack={vi.fn()} />);
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: '帳票（遵守率と Word 出力）' }));
+  await user.click(await screen.findByRole('button', { name: '出力（遵守率と Word 出力）' }));
   return user;
 }
 
@@ -83,14 +83,14 @@ describe('RoundInputScreen report', () => {
   it('opens the report from the card below the overall card, and goes back to the list', async () => {
     const user = await openReport();
 
-    expect(screen.getByRole('heading', { name: '帳票' })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: '出力' })).toHaveFocus();
     expect(screen.getByText('書き出した Word が、この端末の記録の控えになります。ほかの端末で取り込むこともできます。')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^3東/ })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: '部署の一覧へ戻る' }));
     expect(screen.getByRole('heading', { name: '部署の一覧' })).toHaveFocus();
-    const cards = screen.getAllByRole('button', { name: /^(全体|帳票)/ });
-    expect(cards.map((c) => c.getAttribute('aria-label'))).toEqual(['全体（総評と参加者）', '帳票（遵守率と Word 出力）']);
+    const cards = screen.getAllByRole('button', { name: /^(総評|出力)/ });
+    expect(cards.map((c) => c.getAttribute('aria-label'))).toEqual(['総評・参加者変更', '出力（遵守率と Word 出力）']);
   });
 
   it('lists ○, × and the compliance rate per department by group, with "－" when nothing is marked', async () => {
@@ -108,7 +108,7 @@ describe('RoundInputScreen report', () => {
     expect(buildFacilityDocxBlob).toHaveBeenCalledTimes(1);
 
     finishBuild(new Blob(['docx']));
-    const exportButton = await screen.findByRole('button', { name: 'Word出力' });
+    const exportButton = await screen.findByRole('button', { name: 'ワードに出力' });
     expect(exportButton).toBeEnabled();
     expect(screen.queryByRole('button', { name: '準備中…' })).not.toBeInTheDocument();
 
@@ -124,9 +124,24 @@ describe('RoundInputScreen report', () => {
     const user = await openReport();
     finishBuild(new Blob(['docx']));
 
-    await user.click(await screen.findByRole('button', { name: '共有' }));
+    await user.click(await screen.findByRole('button', { name: 'ワードに出力' }));
     expect(share).toHaveBeenCalledTimes(1);
     expect(saveAs).not.toHaveBeenCalled();
+  });
+
+  it('keeps the wording of the button when sharing fails, and names it in the notice', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const share = vi.fn(() => Promise.reject(new DOMException('denied', 'NotAllowedError')));
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+    const user = await openReport();
+    finishBuild(new Blob(['docx']));
+
+    await user.click(await screen.findByRole('button', { name: 'ワードに出力' }));
+    expect(await screen.findByText(/共有できませんでした。/)).toHaveTextContent('ワードに出力を押して報告書を保存し');
+    await user.click(screen.getByRole('button', { name: 'ワードに出力' }));
+    expect(share).toHaveBeenCalledTimes(1);
+    expect(saveAs).toHaveBeenCalledTimes(1);
   });
 
   it('says the file cannot be made when the build fails, with the button kept disabled', async () => {
@@ -149,7 +164,7 @@ describe('RoundInputScreen report', () => {
     open.value.close();
     render(<RoundInputScreen roster={null} roundId="r1" onBack={onBack} />);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: '帳票（遵守率と Word 出力）' }));
+    await user.click(await screen.findByRole('button', { name: '出力（遵守率と Word 出力）' }));
 
     await user.upload(screen.getByLabelText('Word のファイルを選ぶ'), new File(['x'], 'b.docx'));
     expect(screen.getByLabelText('取り込み中...')).toBeDisabled();

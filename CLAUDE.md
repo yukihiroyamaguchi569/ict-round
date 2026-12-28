@@ -191,7 +191,7 @@ src/
     WhatsNewDialog.tsx     "What's new" dialog shown on the start screen after an app update
     RoundDraftDialog.tsx   Dialog offering the unfinished round (title, continue / discard; not closed by Escape, buttons disabled while working)
     ReportPreview.tsx      Report screen shell: back button, export button and notices, preview; composes the parts below
-    ReportExport.tsx       Share / Word export button, the build-failure / share-failure notices, and the feedback link shown after an export
+    ReportExport.tsx       Share / Word export button (an optional label replaces both wordings, for the facility round), the build-failure / share-failure notices, and the feedback link shown after an export
     ReportDocument.tsx     On-screen report preview: title, meta, checklist table (with the confirm column when reportHasConfirm), photos, evaluation, section 4, section 5 when reportHasConfirm
   facility/                Facility settings page (facility.html) for the all-department round, in development (no entry from the start screen yet); settings are kept in localStorage
     facilitySettings.ts    Settings types, sheet names / headers, buildFacilitySettings: builds and validates settings from the four sheets' rows, collecting every error with sheet and Excel row
@@ -221,6 +221,7 @@ src/
     RoundInputScreen.tsx   Round input (preview only): department list (with the overall and report cards above it), one department, the overall screen, the report screen, or the add-photo screen for adding or correcting a photo (back to where the department was scrolled); roster from the settings on this device, focus on the list heading on entry, save failure alert, leaving only once the round is stored (screen inert meanwhile), otherwise UnsavedLeaveDialog, "cannot read this round" with the way home
     UnsavedLeaveDialog.tsx On-screen confirmation before leaving a round with input that could not be saved (stay / leave without saving)
     DepartmentList.tsx     Departments of the round by group with "記入済み n / m" per department
+    SaveCard.tsx           Save button below the department list (saveNow): "保存しました" for 2 seconds, the save failure shown again without a second alert, disabled while saving or importing, and the note that input is also saved automatically
     DepartmentScreen.tsx   One department: the department's own photos with their "部署の写真を追加" button above the items, its applicable items with ○ / × / 確認なし (locked while the item has photos), the photos of × items, an on-screen delete confirmation for either kind of photo, progress, previous / next department
     ItemPhotos.tsx         Photos of one item or of the department itself (image or "写真を読めませんでした" with the comment, pressed to correct it; time, delete) and the add button ("写真を追加" on ×, "部署の写真を追加" for the department); PhotoDeleteDialog
     AddPhotoScreen.tsx     Screen adding a photo to an × item or to the department itself, or correcting one: the main app's PhotoForm with the department and item (or the department alone) as the linked-item card; stays with an alert when the image cannot be stored
