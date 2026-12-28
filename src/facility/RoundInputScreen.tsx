@@ -27,7 +27,7 @@ interface Props {
 type View = 'list' | 'overall' | 'report' | { department: string };
 
 /**
- * Entering one round: the list of departments, one department's ○ / × and comment, the overall comment and members,
+ * Entering one round: the list of departments, one department's ○ / × and photos, the overall comment and members,
  * or the report.
  */
 export default function RoundInputScreen({ roundId, roster, onBack, onSaved }: Props) {
@@ -203,7 +203,6 @@ function OpenView({ view, round, roster, actions, onAddPhoto, onModalChange, onO
       round={round}
       department={view.department}
       onMark={(itemId, value) => actions.mark(view.department, itemId, value)}
-      onComment={(text) => actions.writeDepartmentComment(view.department, text)}
       onOpen={onOpen}
       photoData={actions.photoData}
       onAddPhoto={(itemId) => onAddPhoto(view.department, itemId)}

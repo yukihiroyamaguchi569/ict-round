@@ -66,17 +66,17 @@ describe('useFacilityRound typed text', () => {
   it('shows each keystroke at once but saves once, with the last text, after the pause', async () => {
     const { result, factory, put } = await renderWithFakeTimers();
     act(() => {
-      result.current.writeDepartmentComment('3東', '床');
-      result.current.writeDepartmentComment('3東', '床が');
-      result.current.writeDepartmentComment('3東', '床が汚れている');
+      result.current.writeOverallComment('床');
+      result.current.writeOverallComment('床が');
+      result.current.writeOverallComment('床が汚れている');
     });
-    expect(result.current.round?.departmentComments).toEqual({ '3東': '床が汚れている' });
+    expect(result.current.round?.overallComment).toBe('床が汚れている');
     await advance(TEXT_SAVE_DELAY - 1);
     await settle();
     expect(put).not.toHaveBeenCalled();
 
     await advance(1);
-    await vi.waitFor(async () => expect(await stored(factory)).toMatchObject({ departmentComments: { '3東': '床が汚れている' } }));
+    await vi.waitFor(async () => expect(await stored(factory)).toMatchObject({ overallComment: '床が汚れている' }));
     expect(put).toHaveBeenCalledTimes(1);
   });
 
@@ -118,19 +118,19 @@ describe('useFacilityRound typed text', () => {
 
   it('writes the waiting text when the screen is closed before the pause', async () => {
     const { result, unmount, factory } = await renderWithFakeTimers();
-    act(() => result.current.writeDepartmentComment('透析室', '問題なし'));
+    act(() => result.current.writeOverallComment('問題なし'));
     unmount();
-    await vi.waitFor(async () => expect(await stored(factory)).toMatchObject({ departmentComments: { 透析室: '問題なし' } }));
+    await vi.waitFor(async () => expect(await stored(factory)).toMatchObject({ overallComment: '問題なし' }));
   });
 
   it('a mark saved at once carries the waiting text in the same save', async () => {
     const { result, factory, put } = await renderWithFakeTimers();
     act(() => {
-      result.current.writeDepartmentComment('3東', '床が汚れている');
+      result.current.writeOverallComment('床が汚れている');
       result.current.mark('3東', 'a', 'ng');
     });
     await vi.waitFor(async () =>
-      expect(await stored(factory)).toMatchObject({ marks: { '3東': { a: 'ng' } }, departmentComments: { '3東': '床が汚れている' } })
+      expect(await stored(factory)).toMatchObject({ marks: { '3東': { a: 'ng' } }, overallComment: '床が汚れている' })
     );
     await advance(TEXT_SAVE_DELAY * 2);
     await settle();
@@ -169,13 +169,14 @@ describe('useFacilityRound typed text', () => {
     expect(saved).toBe(false);
     expect(result.current.saveError).toBe(AUTOSAVE_ERROR_MESSAGE);
   });
+});
 
-  it('ignores a comment for a department not in the round', async () => {
+describe('useFacilityRound unchanged round', () => {
+  it('ignores a mark for a department not in the round, and saves nothing', async () => {
     const { result, put } = await renderWithFakeTimers();
     const before = result.current.round;
-    act(() => result.current.writeDepartmentComment('無い部署', 'x'));
+    act(() => result.current.mark('無い部署', 'a', 'ng'));
     expect(result.current.round).toBe(before);
-    await advance(TEXT_SAVE_DELAY);
     await settle();
     expect(put).not.toHaveBeenCalled();
   });

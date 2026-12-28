@@ -143,11 +143,6 @@ export function setMark(round: FacilityRound, departmentName: string, itemId: st
   return { ...round, marks: { ...round.marks, [departmentName]: departmentMarks } };
 }
 
-export function setDepartmentComment(round: FacilityRound, departmentName: string, text: string): FacilityRound {
-  if (!findDepartment(round, departmentName)) return round;
-  return { ...round, departmentComments: { ...round.departmentComments, [departmentName]: text } };
-}
-
 /** The department's comment; '' when it has none. */
 export function departmentComment(round: FacilityRound, departmentName: string): string {
   return ownValue(round.departmentComments, departmentName) ?? '';
