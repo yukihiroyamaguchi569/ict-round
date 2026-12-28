@@ -8,7 +8,10 @@ import {
   DEPT_COL_W, FACILITY_CONTENT_W, FACILITY_PAGE_MARGIN, MARK_SIZE, NUMBER_COL_W, TABLE_TEXT_SIZE, besideColumns, exactLine,
   type MarkTableColumns,
 } from './facilityDocxLayout';
-import { buildBesideTable, countPhotosBeside, estimateHeaderHeight, estimateMarkTableHeight } from './facilityDocxPhotos';
+import {
+  CONTINUED_RESERVE_H, buildBesideTable, countPhotosBeside, estimateHeaderHeight, estimateMarkTableHeight, estimatePhotosBelowHeight,
+  estimatePhotosBesideHeight, fitsPage, type PageStart,
+} from './facilityDocxPhotos';
 import type { FacilityDepartment } from './facilitySettings';
 import {
   cellState, complianceRateText, departmentComment, departmentCompliance, groupRuns, reportBlocks, type CellState, type FacilityRound,
@@ -252,50 +255,90 @@ export function facilityPhotoEntries(round: FacilityRound, photoDataUrls: Record
   });
 }
 
+/** How many photos go beside the block's mark table, which starts at `start`; 0 when it cannot be narrowed. */
+function countBeside(round: FacilityRound, photos: PhotoEntry[], start: PageStart): number {
+  // Null for the department counts that are split into several tables too.
+  const columns = besideColumns(round.departments.length);
+  return columns && photos.length > 0 ? countPhotosBeside(photos, estimateMarkTableHeight(round, columns), start) : 0;
+}
+
+/** Whether the block's mark table, as buildBlock draws it, fits the page from `start`. */
+function markTableFits(round: FacilityRound, photos: PhotoEntry[], start: PageStart): boolean {
+  const count = round.departments.length;
+  return countBeside(round, photos, start) > 0
+    || (count <= FACILITY_TABLE_DEPT_MAX && fitsPage(estimateMarkTableHeight(round, fullColumns(count)), start));
+}
+
+/**
+ * Where the second block starts when it goes on under the first block's photos that run over to the second page.
+ * Null when it starts a new page: the first block fits its page, its end cannot be told (its table fills more
+ * than a page or its photos more than the second), or the second block's table may not fit under the photos.
+ */
+function continuedStart(first: FacilityRound, second: FacilityRound, photoDataUrls: Record<string, string>, firstStart: PageStart): PageStart | null {
+  const photos = facilityPhotoEntries(first, photoDataUrls);
+  const beside = countBeside(first, photos, firstStart);
+  const columns = besideColumns(first.departments.length);
+  if (!columns || beside === 0 || beside === photos.length) return null;
+  const usedH = estimatePhotosBelowHeight(photos.slice(beside));
+  const besideH = Math.max(estimateMarkTableHeight(first, columns), estimatePhotosBesideHeight(photos.slice(0, beside)));
+  if (fitsPage(besideH + usedH, firstStart)) return null;
+  const start = { usedH, reserveH: CONTINUED_RESERVE_H };
+  return markTableFits(second, facilityPhotoEntries(second, photoDataUrls), start) ? start : null;
+}
+
+/** Starts a new page and takes almost no height on it. */
+function pageBreak(): Paragraph {
+  return new Paragraph({ pageBreakBefore: true, spacing: { line: 20, lineRule: LineRuleType.EXACT }, children: [] });
+}
+
 /**
  * The mark tables and photos of one block; `round` holds the departments of the block only. When the table can be narrowed and
- * fits the page, the photos go beside it as far as the page allows and the rest below; otherwise all go below.
+ * fits the page, the photos go beside it as far as the page allows and the rest below, from a new page with `breakBelow`;
+ * otherwise all go below.
  */
-function buildBlock(round: FacilityRound, photoDataUrls: Record<string, string>, headerH: number, clr: DocxColors): (Paragraph | Table)[] {
+function buildBlock(
+  round: FacilityRound, photoDataUrls: Record<string, string>, clr: DocxColors, { start, breakBelow = false }: { start: PageStart; breakBelow?: boolean },
+): (Paragraph | Table)[] {
   const { departments } = round;
   const photos = facilityPhotoEntries(round, photoDataUrls);
   const spacer = () => new Paragraph({ spacing: { after: 120 }, children: [] });
-  // Null for the department counts that are split into several tables too.
   const columns = besideColumns(departments.length);
-  const beside = columns && photos.length > 0 ? countPhotosBeside(photos, estimateMarkTableHeight(round, columns), headerH) : 0;
+  const beside = countBeside(round, photos, start);
   const tables = columns && beside > 0
-    ? [buildBesideTable(buildMarkTable(round, departments, columns, clr), photos.slice(0, beside), clr), spacer()]
+    ? [buildBesideTable(buildMarkTable(round, departments, columns, clr), photos.slice(0, beside), clr), breakBelow ? pageBreak() : spacer()]
     : splitDepartments(departments).flatMap((chunk) => [buildMarkTable(round, chunk, fullColumns(chunk.length), clr), spacer()]);
   return [...tables, ...buildPhotoTables(photos.slice(beside), clr, FACILITY_CONTENT_W)];
 }
 
 /**
  * The report of one all-department round: A4 landscape, header, then per block (reportBlocks) its mark tables
- * and photos, each block from a new page, and last the comments and the overall comment.
+ * and photos, and last the comments and the overall comment. The second block starts a new page, or goes on
+ * under the first one's photos when these run over to the second page (continuedStart).
  */
 export async function buildFacilityDocxBlob(round: FacilityRound, photoDataUrls: Record<string, string>): Promise<Blob> {
   const clr = getDocxColors();
-  const blocks = reportBlocks(round);
+  const firstStart = { usedH: estimateHeaderHeight(reportTitle(round), membersLine(round)) };
+  const blocks = reportBlocks(round).map((departments) => ({ ...round, departments }));
+  const continued = blocks.length === 2 ? continuedStart(blocks[0], blocks[1], photoDataUrls, firstStart) : null;
+  const bodies = blocks.map((block, i) => (i === 0
+    ? buildBlock(block, photoDataUrls, clr, { start: firstStart, breakBelow: continued !== null })
+    : buildBlock(block, photoDataUrls, clr, { start: continued ?? { usedH: 0 } })));
+  const sections = continued === null ? bodies : [bodies.flat()];
   const doc = new Document({
-    sections: blocks.map((departments, i) => {
-      const headerH = i === 0 ? estimateHeaderHeight(reportTitle(round), membersLine(round)) : 0;
-      const block = buildBlock({ ...round, departments }, photoDataUrls, headerH, clr);
-      const isLast = i === blocks.length - 1;
-      return {
-        properties: {
-          type: SectionType.NEXT_PAGE,
-          page: {
-            size: { orientation: PageOrientation.LANDSCAPE },
-            margin: { top: FACILITY_PAGE_MARGIN, right: FACILITY_PAGE_MARGIN, bottom: FACILITY_PAGE_MARGIN, left: FACILITY_PAGE_MARGIN },
-          },
+    sections: sections.map((body, i) => ({
+      properties: {
+        type: SectionType.NEXT_PAGE,
+        page: {
+          size: { orientation: PageOrientation.LANDSCAPE },
+          margin: { top: FACILITY_PAGE_MARGIN, right: FACILITY_PAGE_MARGIN, bottom: FACILITY_PAGE_MARGIN, left: FACILITY_PAGE_MARGIN },
         },
-        children: [
-          ...(i === 0 ? buildHeader(round, clr) : []),
-          // The section break is a paragraph of its own; a blank one before it could spill onto an empty page.
-          ...(isLast ? [...block, ...buildComments(round, clr)] : block.slice(0, -1)),
-        ],
-      };
-    }),
+      },
+      children: [
+        ...(i === 0 ? buildHeader(round, clr) : []),
+        // The section break is a paragraph of its own; a blank one before it could spill onto an empty page.
+        ...(i === sections.length - 1 ? [...body, ...buildComments(round, clr)] : body.slice(0, -1)),
+      ],
+    })),
   });
   return Packer.toBlob(doc);
 }
