@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState, type RefObject } from 'react';
-import { addPhotoRef, removePhotoRef, type FacilityRound } from './facilityRound';
+import { useCallback, useEffect, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import { addPhotoRef, removePhotoRef, updatePhotoRef, type FacilityRound } from './facilityRound';
 import type { DbResult, FacilityDb } from './roundDb';
 import { isRecord } from './storedFacilitySettings';
 import type { ExportedPhoto } from './facilityRoundExport';
@@ -7,11 +7,18 @@ import type { Photo } from '../types';
 import { saveErrorMessage } from '../roundData';
 
 export const PHOTO_SAVE_ERROR_MESSAGE = '写真を保存できませんでした。もう一度「追加する」を押してください。';
+export const PHOTO_UPDATE_ERROR_MESSAGE = '写真を保存できませんでした。もう一度「保存する」を押してください。';
 
 /** The quota message of saveErrorMessage when storage is full, otherwise the photo message. */
-export function photoSaveErrorMessage(error: unknown): string {
+export function photoSaveErrorMessage(error: unknown, otherwise: string = PHOTO_SAVE_ERROR_MESSAGE): string {
   const message = saveErrorMessage(error);
-  return message === saveErrorMessage(null) ? PHOTO_SAVE_ERROR_MESSAGE : message;
+  return message === saveErrorMessage(null) ? otherwise : message;
+}
+
+/** The photo's image; null while the images are being read, undefined when it could not be read. */
+export function imageOf(photoData: Record<string, string> | null, id: string): string | null | undefined {
+  if (photoData === null) return null;
+  return Object.hasOwn(photoData, id) ? photoData[id] : undefined;
 }
 
 /**
@@ -57,12 +64,8 @@ interface RoundPhotosDeps {
   enqueue: <T>(write: () => Promise<DbResult<T>>) => Promise<DbResult<T>>;
 }
 
-/**
- * Photos of × cells and of departments themselves. The image is stored apart from the round; the round holds only the reference.
- * Adding stores the image first and adds the reference only when that worked. Removing drops the
- * reference, and deletes the image once the round without it has been saved.
- */
-export function useRoundPhotos({ roundId, ready, dbRef, latestRef, change, enqueue }: RoundPhotosDeps) {
+/** The round's images, read when it opens. */
+function usePhotoData({ roundId, ready, dbRef }: RoundPhotosDeps) {
   // null while the images are being read.
   const [photoData, setPhotoData] = useState<Record<string, string> | null>(null);
 
@@ -80,6 +83,50 @@ export function useRoundPhotos({ roundId, ready, dbRef, latestRef, change, enque
       cancelled = true;
     };
   }, [ready, roundId, dbRef]);
+
+  return [photoData, setPhotoData] as const;
+}
+
+/**
+ * Corrects a photo: its comment, and its image when `photo` holds another one than the one shown.
+ * The update resolves to null when done, or to the message to show when the image could not be stored (nothing is changed).
+ */
+function useUpdatePhoto(
+  { dbRef, latestRef, change, enqueue }: RoundPhotosDeps,
+  photoData: Record<string, string> | null,
+  setPhotoData: Dispatch<SetStateAction<Record<string, string> | null>>
+) {
+  return useCallback(
+    async (photoId: string, photo: Photo): Promise<string | null> => {
+      const target = dbRef.current;
+      const current = latestRef.current;
+      if (!target || !current) return PHOTO_UPDATE_ERROR_MESSAGE;
+      const { dataUrl, comment, width, height } = photo;
+      // An image that could not be read comes back empty when it was not replaced.
+      const replaced = dataUrl !== '' && dataUrl !== imageOf(photoData, photoId);
+      if (replaced) {
+        const stored = await enqueue(() => target.putPhoto({ id: photoId, roundId: current.id, dataUrl }));
+        if (!stored.ok) return photoSaveErrorMessage(stored.error, PHOTO_UPDATE_ERROR_MESSAGE);
+        setPhotoData((data) => ({ ...data, [photoId]: dataUrl }));
+      }
+      const patch = replaced ? { comment, width, height, takenAt: new Date().toISOString() } : { comment };
+      void change((round) => updatePhotoRef(round, photoId, patch));
+      return null;
+    },
+    [dbRef, latestRef, photoData, setPhotoData, enqueue, change]
+  );
+}
+
+/**
+ * Photos of × cells and of departments themselves. The image is stored apart from the round; the round holds only the reference.
+ * Adding stores the image first and adds the reference only when that worked. Removing drops the
+ * reference, and deletes the image once the round without it has been saved. Correcting stores a replaced
+ * image first, under the same id, and changes the reference only when that worked.
+ */
+export function useRoundPhotos(deps: RoundPhotosDeps) {
+  const { roundId, dbRef, latestRef, change, enqueue } = deps;
+  const [photoData, setPhotoData] = usePhotoData(deps);
+  const updatePhoto = useUpdatePhoto(deps, photoData, setPhotoData);
 
   /** Resolves to null when the photo was added, or to the message to show when its image could not be stored. */
   const addPhoto = useCallback(
@@ -104,7 +151,7 @@ export function useRoundPhotos({ roundId, ready, dbRef, latestRef, change, enque
       void change((round) => addPhotoRef(round, ref));
       return null;
     },
-    [dbRef, latestRef, enqueue, change]
+    [dbRef, latestRef, setPhotoData, enqueue, change]
   );
 
   const removePhoto = useCallback(
@@ -134,8 +181,8 @@ export function useRoundPhotos({ roundId, ready, dbRef, latestRef, change, enque
       setPhotoData((data) => ({ ...data, ...added }));
       return null;
     },
-    [dbRef, latestRef, enqueue]
+    [dbRef, latestRef, setPhotoData, enqueue]
   );
 
-  return { photoData, addPhoto, removePhoto, storePhotos };
+  return { photoData, addPhoto, updatePhoto, removePhoto, storePhotos };
 }

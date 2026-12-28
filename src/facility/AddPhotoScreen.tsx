@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import PhotoForm from '../components/PhotoForm';
 import type { ChecklistCategory, Photo } from '../types';
+import type { EditedPhoto } from '../usePhotoDraft';
 import type { FacilityRound } from './facilityRound';
 
 interface Props {
@@ -8,9 +9,11 @@ interface Props {
   department: string;
   /** The × item the photo is for; none for a photo of the department itself. */
   itemId?: string;
-  /** Stores the photo; resolves to null when it was added, or to the message to show when it was not. */
+  /** The photo to correct, instead of adding one. */
+  editing?: EditedPhoto;
+  /** Stores the photo; resolves to null when it was stored, or to the message to show when it was not. */
   onAdd: (photo: Photo) => Promise<string | null>;
-  /** Back to the department, after adding or cancelling. */
+  /** Back to the department, after storing or cancelling. */
   onDone: () => void;
 }
 
@@ -28,14 +31,14 @@ function linkedItemCategories(round: FacilityRound, department: string, itemId: 
 }
 
 /**
- * Adding a photo to an × item, or to the department itself, with the add-photo screen of the main app;
+ * Adding a photo to an × item, or to the department itself, or correcting one already there, with the add-photo screen of the main app;
  * its linked-item card names the department and item.
- * When the photo cannot be stored, the screen stays with the photo and comment, so 追加する can be pressed again.
+ * When the photo cannot be stored, the screen stays with the photo and comment, so the submit button can be pressed again.
  */
-export default function AddPhotoScreen({ round, department, itemId, onAdd, onDone }: Props) {
+export default function AddPhotoScreen({ round, department, itemId, editing, onAdd, onDone }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  // A ref as well, so a second press before the re-render does not add the photo twice.
+  // A ref as well, so a second press before the re-render does not store the photo twice.
   const busy = useRef(false);
   const screen = useRef<HTMLDivElement>(null);
 
@@ -56,7 +59,7 @@ export default function AddPhotoScreen({ round, department, itemId, onAdd, onDon
     setAdding(false);
     if (!failure) return onDone();
     setError(failure);
-    // Back on 追加する to try again, once the screen is no longer inert.
+    // Back on the submit button to try again, once the screen is no longer inert.
     setTimeout(() => screen.current?.querySelector<HTMLButtonElement>('button[type="submit"]')?.focus());
   };
 
@@ -70,6 +73,7 @@ export default function AddPhotoScreen({ round, department, itemId, onAdd, onDon
       <PhotoForm
         linkedItemId={itemId ?? DEPARTMENT_CARD_ID}
         categories={linkedItemCategories(round, department, itemId)}
+        editing={editing}
         onAdd={(photo) => void add(photo)}
         onCancel={onDone}
       />

@@ -196,6 +196,15 @@ describe('mergeFacilityRounds', () => {
     expect(report.addedPhotos).toBe(1);
   });
 
+  it('keeps a photo corrected here when the earlier record is imported again', () => {
+    const corrected = { ...photo({ id: 'p1', comment: '直した', takenAt: '2026-11-18T05:00:00.000Z' }), itemId: 'a1' };
+    const base = baseRound({ marks: { '3階東': { a1: 'ng' } }, photos: [corrected] });
+    const incoming = incomingRound({ marks: { '3階東': { b1: 'ng' } }, photos: [photo({ id: 'p1' })] });
+    const { round, newPhotoIds } = merged(mergeFacilityRounds(base, incoming));
+    expect(round.photos).toEqual([corrected]);
+    expect(newPhotoIds).toEqual([]);
+  });
+
   it('takes × when the other device has a photo on a cell marked ○ here, reporting the cell once', () => {
     const base = baseRound({ marks: { '3階東': { a1: 'ok' } } });
     const incoming = incomingRound({

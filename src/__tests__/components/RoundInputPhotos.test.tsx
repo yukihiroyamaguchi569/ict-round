@@ -4,7 +4,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import RoundInputScreen from '../../facility/RoundInputScreen';
 import { ThemeProvider } from '../../ThemeContext';
-import { PHOTO_SAVE_ERROR_MESSAGE } from '../../facility/useRoundPhotos';
+import { PHOTO_SAVE_ERROR_MESSAGE, PHOTO_UPDATE_ERROR_MESSAGE } from '../../facility/useRoundPhotos';
 import { openFacilityDb } from '../../facility/roundDb';
 import type { FacilityRound, RoundPhotoRef } from '../../facility/facilityRound';
 
@@ -218,6 +218,73 @@ describe('RoundInputScreen photos', () => {
     await waitFor(async () => expect((await stored()).round.photos).toHaveLength(1));
   });
 
+  describe('correcting a photo', () => {
+    const list = () => screen.findByRole('list', { name: `${NG_ITEM} の写真` });
+
+    async function pickNew(user: ReturnType<typeof userEvent.setup>, container: HTMLElement) {
+      const gallery = container.querySelector<HTMLInputElement>('input[type="file"]:not([capture])');
+      if (!gallery) throw new Error('no gallery input');
+      await user.upload(gallery, new File(['x'], 'b.jpg', { type: 'image/jpeg' }));
+      await waitFor(() => expect(screen.getByAltText('今の写真')).toHaveAttribute('src', PICKED));
+    }
+
+    it('opens from the photo with its image and comment, saves both, and returns to where it was scrolled', async () => {
+      const { user, container } = await openDepartment([ref('p1', '前'), ref('p2')], [{ id: 'p1', dataUrl: IMAGE }]);
+      vi.stubGlobal('scrollY', 420);
+      await user.click(await screen.findByRole('button', { name: '写真 1 を直す（前）' }));
+      expect(screen.getByRole('heading', { name: '写真を直す' })).toHaveFocus();
+      expect(screen.getByText(`3東：${NG_ITEM}`)).toBeInTheDocument();
+      expect(screen.getByAltText('今の写真')).toHaveAttribute('src', IMAGE);
+      expect(screen.getByLabelText('コメント')).toHaveValue('前');
+
+      await pickNew(user, container);
+      await user.type(screen.getByLabelText('コメント'), 'と後');
+      await user.click(screen.getByRole('button', { name: '保存する' }));
+      expect(within(await list()).getByRole('button', { name: '写真 1 を直す（前と後）' })).toBeInTheDocument();
+      expect((await list()).querySelector('img')).toHaveAttribute('src', PICKED);
+      expect(window.scrollTo).toHaveBeenLastCalledWith(0, 420);
+      await waitFor(async () => {
+        const { round: saved, images } = await stored();
+        expect(saved.photos.map((p) => [p.id, p.comment])).toEqual([['p1', '前と後'], ['p2', '']]);
+        expect(images).toEqual([expect.objectContaining({ id: 'p1', dataUrl: PICKED })]);
+      });
+    });
+
+    it('goes back without changing anything', async () => {
+      const { user, container } = await openDepartment([ref('p1', '前')], [{ id: 'p1', dataUrl: IMAGE }]);
+      await user.click(await screen.findByRole('button', { name: '写真 1 を直す（前）' }));
+      await pickNew(user, container);
+      await user.type(screen.getByLabelText('コメント'), 'x');
+      await user.click(screen.getByRole('button', { name: /戻る/ }));
+      expect(within(await list()).getByText('前')).toBeInTheDocument();
+      expect((await list()).querySelector('img')).toHaveAttribute('src', IMAGE);
+      expect((await stored()).images).toEqual([expect.objectContaining({ dataUrl: IMAGE })]);
+    });
+
+    it('corrects the comment of a photo that cannot be read', async () => {
+      const { user } = await openDepartment([ref('p1')]);
+      await user.click(await screen.findByRole('button', { name: '写真 1 を直す' }));
+      expect(screen.getByText('写真を読めませんでした')).toBeInTheDocument();
+      await user.type(screen.getByLabelText('コメント'), '床');
+      await user.click(screen.getByRole('button', { name: '保存する' }));
+      expect(within(await list()).getByText('床')).toBeInTheDocument();
+    });
+
+    it('stays with the message when the new image cannot be stored', async () => {
+      const { user, container } = await openDepartment([ref('p1', '前')], [{ id: 'p1', dataUrl: IMAGE }]);
+      await user.click(await screen.findByRole('button', { name: '写真 1 を直す（前）' }));
+      await pickNew(user, container);
+      vi.spyOn(FakeObjectStore.prototype, 'put').mockImplementationOnce(() => {
+        throw new Error('boom');
+      });
+      await user.click(screen.getByRole('button', { name: '保存する' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(PHOTO_UPDATE_ERROR_MESSAGE);
+      expect(screen.getByAltText('今の写真')).toHaveAttribute('src', PICKED);
+      await user.click(screen.getByRole('button', { name: '保存する' }));
+      expect((await list()).querySelector('img')).toHaveAttribute('src', PICKED);
+    });
+  });
+
   describe('photos of the department itself', () => {
     const departmentRef = (id: string, comment = ''): RoundPhotoRef => {
       const photo = ref(id, comment);
@@ -270,6 +337,16 @@ describe('RoundInputScreen photos', () => {
       expect(screen.queryByRole('list', { name: `${NG_ITEM} の写真` })).not.toBeInTheDocument();
       for (const button of within(screen.getByRole('group', { name: NG_ITEM })).getAllByRole('button')) expect(button).toBeEnabled();
       expect(screen.queryByText('写真を消すと変えられます')).not.toBeInTheDocument();
+    });
+
+    it('corrects one, which stays without an item', async () => {
+      const { user } = await openDepartment([departmentRef('d1', '前')], [{ id: 'd1', dataUrl: IMAGE }]);
+      await user.click(await screen.findByRole('button', { name: '写真 1 を直す（前）' }));
+      expect(screen.getByText('3東')).toBeInTheDocument();
+      await user.clear(screen.getByLabelText('コメント'));
+      await user.click(screen.getByRole('button', { name: '保存する' }));
+      await screen.findByRole('list', { name: '3東 の写真' });
+      await waitFor(async () => expect((await stored()).round.photos).toEqual([departmentRef('d1')]));
     });
 
     it('deletes one after the confirmation, image included', async () => {

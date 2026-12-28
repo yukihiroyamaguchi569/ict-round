@@ -2,7 +2,7 @@ import { IDBFactory, IDBObjectStore as FakeObjectStore } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { AUTOSAVE_ERROR_MESSAGE, useFacilityRound, whenSaved } from '../../facility/useFacilityRound';
-import { PHOTO_SAVE_ERROR_MESSAGE, photoDataUrls } from '../../facility/useRoundPhotos';
+import { PHOTO_SAVE_ERROR_MESSAGE, PHOTO_UPDATE_ERROR_MESSAGE, photoDataUrls } from '../../facility/useRoundPhotos';
 import { openFacilityDb, type FacilityDb } from '../../facility/roundDb';
 import type { FacilityRound, RoundPhotoRef } from '../../facility/facilityRound';
 import type { Photo } from '../../types';
@@ -243,6 +243,95 @@ describe('useFacilityRound photos', () => {
     const { result } = await renderReady(factory);
     expect(result.current.photoData).toEqual({});
     expect(result.current.status).toBe('ready');
+  });
+});
+
+describe('useFacilityRound photo correction', () => {
+  const NEW_IMAGE = 'data:image/jpeg;base64,BBBB';
+  const before = (id: string): RoundPhotoRef => ({ ...ref(id), comment: '前', width: 100, height: 50 });
+
+  async function renderTwo(images = [{ id: 'p1', dataUrl: IMAGE }, { id: 'p2', dataUrl: IMAGE }]) {
+    const factory = new IDBFactory();
+    await seed(factory, round([before('p1'), before('p2')]), images);
+    const { result } = await renderReady(factory);
+    const update = async (dataUrl: string, comment: string) => {
+      let failure: string | null | undefined;
+      await act(async () => {
+        // The form gives a new id and no size when no photo was picked; neither is taken over.
+        const size = dataUrl === NEW_IMAGE ? { width: 640, height: 480 } : { width: undefined, height: undefined };
+        failure = await result.current.updatePhoto('p1', { ...photo('form-id'), ...size, dataUrl, comment });
+      });
+      await act(() => whenSaved());
+      return failure;
+    };
+    return { factory, result, update };
+  }
+
+  it('corrects only the comment, writing no image and keeping the time and size', async () => {
+    const { factory, result, update } = await renderTwo();
+    const put = vi.spyOn(FakeObjectStore.prototype, 'put');
+    expect(await update(IMAGE, '')).toBeNull();
+    expect(putKinds(put)).toEqual(['round']);
+    expect(result.current.round?.photos).toEqual([{ ...before('p1'), comment: '' }, before('p2')]);
+    expect((await storedRound(factory)).photos).toEqual(result.current.round?.photos);
+  });
+
+  it('replaces the image under the same id and place, with its size and a new time, image first', async () => {
+    const { factory, result, update } = await renderTwo();
+    const put = vi.spyOn(FakeObjectStore.prototype, 'put');
+    expect(await update(NEW_IMAGE, '後')).toBeNull();
+    expect(putKinds(put)).toEqual(['photo', 'round']);
+    const [first, second] = result.current.round?.photos ?? [];
+    expect(first).toEqual({ ...before('p1'), comment: '後', width: 640, height: 480, takenAt: expect.any(String) });
+    expect(Date.parse(first.takenAt)).toBeGreaterThan(Date.parse(before('p1').takenAt));
+    expect(second).toEqual(before('p2'));
+    expect((await storedRound(factory)).photos).toEqual([first, second]);
+    expect(result.current.photoData).toEqual({ p1: NEW_IMAGE, p2: IMAGE });
+    expect(await storedImages(factory)).toEqual([
+      { id: 'p1', roundId: 'r1', dataUrl: NEW_IMAGE },
+      { id: 'p2', roundId: 'r1', dataUrl: IMAGE },
+    ]);
+  });
+
+  it('changes nothing when the new image cannot be stored', async () => {
+    const { factory, result, update } = await renderTwo();
+    const put = vi.spyOn(FakeObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new Error('boom');
+    });
+    expect(await update(NEW_IMAGE, '後')).toBe(PHOTO_UPDATE_ERROR_MESSAGE);
+    expect(put).toHaveBeenCalledTimes(1);
+    expect(result.current.round?.photos).toEqual([before('p1'), before('p2')]);
+    expect(result.current.photoData).toEqual({ p1: IMAGE, p2: IMAGE });
+    put.mockRestore();
+    expect((await storedRound(factory)).photos).toEqual([before('p1'), before('p2')]);
+    expect((await storedImages(factory))[0]).toMatchObject({ dataUrl: IMAGE });
+  });
+
+  it('gives the quota message when the storage is full', async () => {
+    const { update } = await renderTwo();
+    vi.spyOn(FakeObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    expect(await update(NEW_IMAGE, '後')).toContain('保存容量の上限に達した');
+  });
+
+  it('writes nothing when nothing was changed', async () => {
+    const { update } = await renderTwo();
+    const put = vi.spyOn(FakeObjectStore.prototype, 'put');
+    expect(await update(IMAGE, '前')).toBeNull();
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it('corrects the comment of a photo whose image could not be read, and can replace that image', async () => {
+    const { result, update } = await renderTwo([]);
+    const put = vi.spyOn(FakeObjectStore.prototype, 'put');
+    expect(await update('', '後')).toBeNull();
+    expect(putKinds(put)).toEqual(['round']);
+    expect(result.current.round?.photos[0]).toEqual({ ...before('p1'), comment: '後' });
+    expect(result.current.photoData).toEqual({});
+
+    expect(await update(NEW_IMAGE, '後')).toBeNull();
+    expect(result.current.photoData).toEqual({ p1: NEW_IMAGE });
   });
 });
 

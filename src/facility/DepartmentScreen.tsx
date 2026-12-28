@@ -21,6 +21,8 @@ interface Props {
   photoData: Record<string, string> | null;
   /** Opens the add-photo screen for an item marked ×, or without an item for a photo of the department itself. */
   onAddPhoto: (itemId?: string) => void;
+  /** Opens the screen to correct a photo. */
+  onEditPhoto: (photo: RoundPhotoRef) => void;
   onDeletePhoto: (photoId: string) => void;
   /** Told when the delete confirmation opens and closes, so the whole screen behind it can be made inert. */
   onModalChange: (open: boolean) => void;
@@ -28,7 +30,7 @@ interface Props {
 
 /** One department: its own photos, its applicable items with ○ / × and the photos of × items, and the way to the previous and next departments. */
 // eslint-disable-next-line max-lines-per-function -- mostly JSX markup of the department's cards; the logic is in facilityRound and the hooks
-export default function DepartmentScreen({ round, department, onMark, onOpen, photoData, onAddPhoto, onDeletePhoto, onModalChange }: Props) {
+export default function DepartmentScreen({ round, department, onMark, onOpen, photoData, onAddPhoto, onEditPhoto, onDeletePhoto, onModalChange }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [pendingDelete, setPendingDelete] = useState<RoundPhotoRef | null>(null);
   const items = applicableItems(round, department);
@@ -87,6 +89,7 @@ export default function DepartmentScreen({ round, department, onMark, onOpen, ph
             photoData={photoData}
             onAdd={() => onAddPhoto()}
             addLabel="部署の写真を追加"
+            onEdit={onEditPhoto}
             onDelete={askDelete}
           />
         </section>
@@ -113,6 +116,7 @@ export default function DepartmentScreen({ round, department, onMark, onOpen, ph
                       photos={photos}
                       photoData={photoData}
                       onAdd={mark === 'ng' ? () => onAddPhoto(item.id) : undefined}
+                      onEdit={onEditPhoto}
                       onDelete={askDelete}
                     />
                   )}
