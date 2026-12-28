@@ -89,7 +89,7 @@ describe('RoundInputScreen department comment', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '○' }));
     await user.click(screen.getByRole('button', { name: '部署の一覧へ戻る' }));
-    await user.click(screen.getByRole('button', { name: '全体（総評と参加者）' }));
+    await user.click(screen.getByRole('button', { name: '総評・参加者変更' }));
     await user.type(screen.getByLabelText('総評'), '全体に良好');
 
     await goHome(user, onBack);
