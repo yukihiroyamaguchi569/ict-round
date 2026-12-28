@@ -191,7 +191,7 @@ src/
     WhatsNewDialog.tsx     "What's new" dialog shown on the start screen after an app update
     RoundDraftDialog.tsx   Dialog offering the unfinished round (title, continue / discard; not closed by Escape, buttons disabled while working)
     ReportPreview.tsx      Report screen shell: back button, export button and notices, preview; composes the parts below
-    ReportExport.tsx       Share / Word export button, the build-failure / share-failure notices, and the feedback link shown after an export
+    ReportExport.tsx       Share / Word export button (an optional label replaces both wordings, for the facility round), the build-failure / share-failure notices, and the feedback link shown after an export
     ReportDocument.tsx     On-screen report preview: title, meta, checklist table (with the confirm column when reportHasConfirm), photos, evaluation, section 4, section 5 when reportHasConfirm
   facility/                Facility settings page (facility.html) for the all-department round, in development (no entry from the start screen yet); settings are kept in localStorage
     facilitySettings.ts    Settings types, sheet names / headers, buildFacilitySettings: builds and validates settings from the four sheets' rows, collecting every error with sheet and Excel row

@@ -103,12 +103,12 @@ test('部署のコメントと総評、参加者を入れると、ホームに�
   await page.getByLabel('この部署のコメント').fill('床が汚れている\n清掃の手順を確認する');
   await page.getByRole('button', { name: '部署の一覧へ戻る' }).click();
 
-  await page.getByRole('button', { name: '全体（総評と参加者）' }).click();
+  await page.getByRole('button', { name: '総評・参加者変更' }).click();
   await page.getByLabel('総評').fill('全体に良好');
   const members = page.getByRole('group', { name: '参加者' }).getByRole('checkbox');
   await members.first().check();
   await page.getByRole('button', { name: '部署の一覧へ戻る' }).click();
-  await expect(page.getByRole('button', { name: '全体（総評と参加者）' })).toContainText('総評 記入済み・参加者 1 人');
+  await expect(page.getByRole('button', { name: '総評・参加者変更' })).toContainText('総評 記入済み・参加者 1 人');
 
   // Going home saves the text still waiting for the typing pause.
   await page.getByRole('button', { name: 'ホームへ戻る' }).click();
@@ -116,11 +116,11 @@ test('部署のコメントと総評、参加者を入れると、ホームに�
   await page.reload();
 
   await page.getByRole('button', { name: '2026/11/20 14:30 環境整備 を開く' }).click();
-  await expect(page.getByRole('button', { name: '全体（総評と参加者）' })).toContainText('総評 記入済み・参加者 1 人');
+  await expect(page.getByRole('button', { name: '総評・参加者変更' })).toContainText('総評 記入済み・参加者 1 人');
   await page.getByRole('button', { name: /^3東/ }).click();
   await expect(page.getByLabel('この部署のコメント')).toHaveValue('床が汚れている\n清掃の手順を確認する');
   await page.getByRole('button', { name: '部署の一覧へ戻る' }).click();
-  await page.getByRole('button', { name: '全体（総評と参加者）' }).click();
+  await page.getByRole('button', { name: '総評・参加者変更' }).click();
   await expect(page.getByLabel('総評')).toHaveValue('全体に良好');
   await expect(members.first()).toBeChecked();
 });
@@ -215,7 +215,7 @@ test('× の項目に写真を付けると、再読み込みして開き直し�
   await expect(photos).toHaveCount(0);
 });
 
-test('○× を付けて帳票の画面から Word 出力すると、遵守率とラウンドの記録が入ったファイルが保存される', async ({ page }) => {
+test('○× を付けて「出力」の画面からワードに出力すると、遵守率とラウンドの記録が入ったファイルが保存される', async ({ page }) => {
   await page.goto('/facility.html');
   await openFacilitySettings(page);
   await page.locator('input[type="file"]').setInputFiles(TEMPLATE);
@@ -233,13 +233,13 @@ test('○× を付けて帳票の画面から Word 出力すると、遵守率�
   await page.getByRole('group', { name: /高頻度接触面/ }).getByRole('button', { name: '×' }).click();
   await page.getByRole('button', { name: '部署の一覧へ戻る' }).click();
 
-  await page.getByRole('button', { name: '帳票（遵守率と Word 出力）' }).click();
-  await expect(page.getByRole('heading', { name: '帳票' })).toBeFocused();
+  await page.getByRole('button', { name: '出力（遵守率と Word 出力）' }).click();
+  await expect(page.getByRole('heading', { name: '出力' })).toBeFocused();
   const ward = page.getByRole('region', { name: '病棟' });
   await expect(ward.getByRole('listitem').filter({ hasText: '3東' })).toContainText('遵守率 67%');
   await expect(ward.getByRole('listitem').filter({ hasText: '3西' })).toContainText('遵守率 －');
 
-  const exportButton = page.getByRole('button', { name: 'Word出力' });
+  const exportButton = page.getByRole('button', { name: 'ワードに出力' });
   await expect(exportButton).toBeEnabled();
   const [download] = await Promise.all([page.waitForEvent('download'), exportButton.click()]);
   expect(download.suggestedFilename()).toMatch(/^ICTround_facility_2026-11-20_[a-z0-9]{4}\.docx$/);
@@ -272,7 +272,7 @@ async function startEnvironmentRound(page: Page, selectGroup?: string) {
 
 /** Exports the report from the report screen and returns the download. */
 async function exportReport(page: Page): Promise<Download> {
-  const exportButton = page.getByRole('button', { name: 'Word出力' });
+  const exportButton = page.getByRole('button', { name: 'ワードに出力' });
   await expect(exportButton).toBeEnabled();
   const [download] = await Promise.all([page.waitForEvent('download'), exportButton.click()]);
   return download;
@@ -302,7 +302,7 @@ test('ほかの端末で書き出した帳票を取り込むと、部署・食�
   await pageB.getByRole('button', { name: /^透析室/ }).click();
   await pageB.getByRole('group', { name: touch }).getByRole('button', { name: '○' }).click();
   await pageB.getByRole('button', { name: '部署の一覧へ戻る' }).click();
-  await pageB.getByRole('button', { name: '帳票（遵守率と Word 出力）' }).click();
+  await pageB.getByRole('button', { name: '出力（遵守率と Word 出力）' }).click();
   // Copied out first: a download's file goes away with its context.
   const fromB = test.info().outputPath('from-b.docx');
   await (await exportReport(pageB)).saveAs(fromB);
@@ -314,7 +314,7 @@ test('ほかの端末で書き出した帳票を取り込むと、部署・食�
   await page.getByRole('group', { name: touch }).getByRole('button', { name: '○' }).click();
   await page.getByRole('group', { name: '汚物処理室の床やシンクに汚れがない' }).getByRole('button', { name: '○' }).click();
   await page.getByRole('button', { name: '部署の一覧へ戻る' }).click();
-  await page.getByRole('button', { name: '帳票（遵守率と Word 出力）' }).click();
+  await page.getByRole('button', { name: '出力（遵守率と Word 出力）' }).click();
   const before = await countNgCells(await exportReport(page));
 
   await page.getByLabel('Word のファイルを選ぶ').setInputFiles(fromB);
