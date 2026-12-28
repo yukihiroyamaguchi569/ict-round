@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { roundProgress, type FacilityRound, type RoundPhotoRef } from './facilityRound';
 import type { FacilityMember } from './facilitySettings';
-import { useFacilityRound } from './useFacilityRound';
+import { useFacilityRound, type SaveState } from './useFacilityRound';
 import { formatStartedAt } from './dateTimeLocal';
 import ScreenHeader from './ScreenHeader';
+import SaveStatus from './SaveStatus';
 import DepartmentList from './DepartmentList';
-import SaveCard from './SaveCard';
 import DepartmentScreen from './DepartmentScreen';
 import OverallCard from './OverallCard';
 import OverallScreen from './OverallScreen';
@@ -33,7 +33,7 @@ type View = 'list' | 'overall' | 'report' | { department: string };
  * or the report.
  */
 export default function RoundInputScreen({ roundId, roster, onBack, onSaved }: Props) {
-  const { status, round, saveError, saveNow, ...actions } = useFacilityRound(roundId, { onSaved });
+  const { status, round, saveError, saveState, saveNow, ...actions } = useFacilityRound(roundId, { onSaved });
   const [view, setView] = useState<View>('list');
   const { photoFor, openPhoto, editPhoto, closePhoto, photoModal, setPhotoModal } = usePhotoViews();
   const [leaving, setLeaving] = useState(false);
@@ -72,6 +72,7 @@ export default function RoundInputScreen({ roundId, roster, onBack, onSaved }: P
       <div inert={leaving || confirmLeave || photoModal}>
         <RoundHeader
           subtitle={subtitle}
+          saveState={saveState}
           inList={view === 'list'}
           onLeave={() => void leave()}
           leaveDisabled={leaving || actions.importing}
@@ -85,7 +86,7 @@ export default function RoundInputScreen({ roundId, roster, onBack, onSaved }: P
             </p>
           )}
           {view === 'list' ? (
-            <ListView round={round} heading={listHeading} onOpen={setView} onSave={saveNow} saveError={saveError} importing={actions.importing} />
+            <ListView round={round} heading={listHeading} onOpen={setView} />
           ) : (
             <OpenView view={view} round={round} roster={roster} actions={actions} onAddPhoto={openPhoto} onEditPhoto={editPhoto} onModalChange={setPhotoModal} onOpen={(department) => setView({ department })} />
           )}
@@ -99,6 +100,7 @@ export default function RoundInputScreen({ roundId, roster, onBack, onSaved }: P
 
 interface RoundHeaderProps {
   subtitle: string;
+  saveState: SaveState;
   /** On the list the back button leaves the round; elsewhere it goes back to the list. */
   inList: boolean;
   onLeave: () => void;
@@ -110,11 +112,12 @@ interface RoundHeaderProps {
  * The header of the round. Leaving is disabled while leaving, and while a file is being imported:
  * the import is not in the save queue until the file is read, so the save before leaving could not wait for it.
  */
-function RoundHeader({ subtitle, inList, onLeave, leaveDisabled, onList }: RoundHeaderProps) {
+function RoundHeader({ subtitle, saveState, inList, onLeave, leaveDisabled, onList }: RoundHeaderProps) {
+  const saveStatus = <SaveStatus state={saveState} />;
   return inList ? (
-    <ScreenHeader subtitle={subtitle} onBack={onLeave} backDisabled={leaveDisabled} />
+    <ScreenHeader subtitle={subtitle} status={saveStatus} onBack={onLeave} backDisabled={leaveDisabled} />
   ) : (
-    <ScreenHeader subtitle={subtitle} onBack={onList} backLabel="部署の一覧へ戻る" />
+    <ScreenHeader subtitle={subtitle} status={saveStatus} onBack={onList} backLabel="部署の一覧へ戻る" />
   );
 }
 
@@ -155,13 +158,10 @@ interface ListViewProps {
   round: FacilityRound;
   heading: RefObject<HTMLHeadingElement | null>;
   onOpen: (view: Exclude<View, 'list'>) => void;
-  onSave: () => Promise<boolean>;
-  saveError: string | null;
-  importing: boolean;
 }
 
-/** The list: the overall and report cards, then the departments, and the save button at the end. */
-function ListView({ round, heading, onOpen, onSave, saveError, importing }: ListViewProps) {
+/** The list: the overall and report cards, then the departments. */
+function ListView({ round, heading, onOpen }: ListViewProps) {
   return (
     <>
       <h2 ref={heading} tabIndex={-1} className="sr-only">
@@ -170,12 +170,11 @@ function ListView({ round, heading, onOpen, onSave, saveError, importing }: List
       <OverallCard round={round} onOpen={() => onOpen('overall')} />
       <ReportCard onOpen={() => onOpen('report')} />
       <DepartmentList round={round} onOpen={(department) => onOpen({ department })} />
-      <SaveCard onSave={onSave} saveError={saveError} importing={importing} />
     </>
   );
 }
 
-type RoundInputActions = Omit<ReturnType<typeof useFacilityRound>, 'status' | 'round' | 'saveError' | 'saveNow'>;
+type RoundInputActions = Omit<ReturnType<typeof useFacilityRound>, 'status' | 'round' | 'saveError' | 'saveState' | 'saveNow'>;
 
 interface PhotoViewProps {
   photoFor: PhotoFor;
