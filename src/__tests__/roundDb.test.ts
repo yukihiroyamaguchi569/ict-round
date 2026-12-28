@@ -248,6 +248,19 @@ describe('photos stored before the key held the round (id alone)', () => {
     expect(unwrap(await db.getPhotos('r1'))).toEqual([photo('old', 'r1'), photo('new', 'r1')]);
   });
 
+  it('storing one again replaces it, but leaves one of another round under the same id', async () => {
+    const factory = new IDBFactory();
+    const db = await openFresh(factory);
+    // Sorts after the key of the current form, so a copy left behind would win when read.
+    await putRawPhoto(factory, photo('z1', 'r1'));
+    await putRawPhoto(factory, photo('z2', 'r2'));
+    const replaced = { ...photo('z1', 'r1'), dataUrl: 'data:image/jpeg;base64,NEW' };
+    unwrap(await db.putPhoto(replaced));
+    unwrap(await db.putPhoto(photo('z2', 'r1')));
+    expect(unwrap(await db.getPhotos('r1'))).toEqual([replaced, photo('z2', 'r1')]);
+    expect(unwrap(await db.getPhotos('r2'))).toEqual([photo('z2', 'r2')]);
+  });
+
   it('deletes one of this round, but not one of another round under the same id', async () => {
     const factory = new IDBFactory();
     const db = await openFresh(factory);

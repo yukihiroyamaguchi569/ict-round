@@ -53,6 +53,8 @@ function putPhotoRecord(photos: IDBObjectStore, photo: { id: string; roundId: st
   // The key is built from the id, so a missing id would otherwise be stored as "undefined".
   if (typeof photo.id !== 'string') throw new TypeError('photo without an id');
   photos.put({ ...photo, id: photoKey(photo.roundId, photo.id), photoId: photo.id });
+  // Otherwise a replaced image of the earlier form would still be read beside the new one.
+  deleteLegacyRecord(photos, photo.roundId, photo.id);
 }
 
 /** A record as the caller stored it: the photo id back as `id`. Records of the earlier form are returned as they are. */
@@ -64,9 +66,13 @@ function fromPhotoRecord(record: unknown): unknown {
   return { ...rest, id: photoId };
 }
 
-/** Deletes the photo, and the record of the earlier form under the photo id alone when it belongs to this round. */
 function deletePhotoRecords(photos: IDBObjectStore, roundId: string, photoId: string): void {
   photos.delete(photoKey(roundId, photoId));
+  deleteLegacyRecord(photos, roundId, photoId);
+}
+
+/** Deletes the record of the earlier form, under the photo id alone, when it belongs to this round. */
+function deleteLegacyRecord(photos: IDBObjectStore, roundId: string, photoId: string): void {
   const legacy = photos.get(photoId);
   legacy.onsuccess = () => {
     try {
