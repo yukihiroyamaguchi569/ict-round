@@ -5,6 +5,7 @@ import { useFacilityRound } from './useFacilityRound';
 import { formatStartedAt } from './dateTimeLocal';
 import ScreenHeader from './ScreenHeader';
 import DepartmentList from './DepartmentList';
+import SaveCard from './SaveCard';
 import DepartmentScreen from './DepartmentScreen';
 import OverallCard from './OverallCard';
 import OverallScreen from './OverallScreen';
@@ -86,7 +87,7 @@ export default function RoundInputScreen({ roundId, roster, onBack, onSaved }: P
             </p>
           )}
           {view === 'list' ? (
-            <ListView round={round} heading={listHeading} onOpen={setView} />
+            <ListView round={round} heading={listHeading} onOpen={setView} onSave={saveNow} saveError={saveError} importing={actions.importing} />
           ) : (
             <OpenView view={view} round={round} roster={roster} actions={actions} onAddPhoto={openPhoto} onModalChange={setPhotoModal} onOpen={(department) => setView({ department })} />
           )}
@@ -152,10 +153,13 @@ interface ListViewProps {
   round: FacilityRound;
   heading: RefObject<HTMLHeadingElement | null>;
   onOpen: (view: Exclude<View, 'list'>) => void;
+  onSave: () => Promise<boolean>;
+  saveError: string | null;
+  importing: boolean;
 }
 
-/** The list: the overall and report cards, then the departments. */
-function ListView({ round, heading, onOpen }: ListViewProps) {
+/** The list: the overall and report cards, then the departments, and the save button at the end. */
+function ListView({ round, heading, onOpen, onSave, saveError, importing }: ListViewProps) {
   return (
     <>
       <h2 ref={heading} tabIndex={-1} className="sr-only">
@@ -164,6 +168,7 @@ function ListView({ round, heading, onOpen }: ListViewProps) {
       <OverallCard round={round} onOpen={() => onOpen('overall')} />
       <ReportCard onOpen={() => onOpen('report')} />
       <DepartmentList round={round} onOpen={(department) => onOpen({ department })} />
+      <SaveCard onSave={onSave} saveError={saveError} importing={importing} />
     </>
   );
 }

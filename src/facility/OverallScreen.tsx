@@ -35,7 +35,7 @@ export default function OverallScreen({ round, roster, onOverallComment, onMembe
     <div className="space-y-5">
       <div className="card p-5">
         <h2 ref={heading} tabIndex={-1} className="text-xl font-extrabold text-text focus:outline-none">
-          全体
+          総評・参加者変更
         </h2>
       </div>
 

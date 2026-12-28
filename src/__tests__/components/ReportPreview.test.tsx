@@ -249,7 +249,7 @@ describe('ReportPreview sharing and downloading', () => {
 
     await user.click(await screen.findByRole('button', { name: '共有' }));
 
-    expect(await screen.findByText(/共有できませんでした。/)).toBeInTheDocument();
+    expect(await screen.findByText(/共有できませんでした。/)).toHaveTextContent('Word出力を押して報告書を保存し');
     expect(trackEvent).not.toHaveBeenCalledWith('round_export', expect.anything());
     await user.click(screen.getByRole('button', { name: 'Word出力' }));
     expect(saveAs).toHaveBeenCalledTimes(1);

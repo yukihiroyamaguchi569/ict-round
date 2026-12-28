@@ -7,11 +7,11 @@ export default function OverallCard({ round, onOpen }: { round: FacilityRound; o
     <button
       type="button"
       onClick={onOpen}
-      aria-label="全体（総評と参加者）"
+      aria-label="総評・参加者変更"
       className="card w-full flex items-center gap-3 p-5 text-left hover:ring-2 hover:ring-primary transition"
     >
       <span className="flex-1 min-w-0">
-        <span className="block text-base font-extrabold text-text">全体</span>
+        <span className="block text-base font-extrabold text-text">総評・参加者変更</span>
         <span className="block text-sm text-text-muted mt-1">
           総評 {written ? '記入済み' : '未記入'}・参加者 {round.members.length} 人
         </span>
