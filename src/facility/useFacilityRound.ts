@@ -17,6 +17,9 @@ import { useRoundImport } from './useRoundImport';
 /** loading, ready to enter, or missing: not stored, broken, or the database cannot be read. */
 export type RoundStatus = 'loading' | 'ready' | 'missing';
 
+/** Whether the round on screen is stored: unchanged since it was read, saved here, not written yet, or its save failed. */
+export type SaveState = 'unchanged' | 'saved' | 'saving' | 'failed';
+
 export interface FacilityRoundOptions {
   /** IndexedDB to use; the global one by default. */
   factory?: IDBFactory;
@@ -73,11 +76,24 @@ function queueWrite(target: FacilityDb, next: FacilityRound): Promise<DbResult<v
   return enqueue(() => target.putRound(next));
 }
 
+/** The round as last stored, and whether it was read (`loaded`) or written by this screen. */
+interface StoredRound {
+  round: FacilityRound;
+  loaded: boolean;
+}
+
+function saveStateOf(round: FacilityRound | null, stored: StoredRound | null, saveError: string | null): SaveState {
+  if (stored && round === stored.round) return stored.loaded ? 'unchanged' : 'saved';
+  return saveError ? 'failed' : 'saving';
+}
+
 /** Saving with the failure message: shown on a failed save, cleared by the next successful one. */
 function useAutosave(onSaved: ((round: FacilityRound) => void) | undefined) {
   const [saveError, setSaveError] = useState<string | null>(null);
   // The round as it was last stored (read or written), to tell whether the one on screen still needs saving.
   const lastSaved = useRef<FacilityRound | null>(null);
+  // The same for the screen, which shows whether the round is stored.
+  const [stored, setStored] = useState<StoredRound | null>(null);
   const onSavedRef = useRef(onSaved);
   useEffect(() => {
     onSavedRef.current = onSaved;
@@ -91,12 +107,18 @@ function useAutosave(onSaved: ((round: FacilityRound) => void) | undefined) {
       return false;
     }
     lastSaved.current = next;
+    setStored({ round: next, loaded: false });
     setSaveError(null);
     onSavedRef.current?.(next);
     return true;
   }, []);
 
-  return { saveError, save, lastSaved };
+  const markLoaded = useCallback((round: FacilityRound) => {
+    lastSaved.current = round;
+    setStored({ round, loaded: true });
+  }, []);
+
+  return { saveError, save, lastSaved, stored, markLoaded };
 }
 
 /** One pending call, replaced by the next one scheduled: the save of typed text waiting for typing to pause. */
@@ -215,7 +237,7 @@ export function useFacilityRound(
   // Refs so that quick changes build on each other before a re-render.
   const latest = useRef<FacilityRound | null>(null);
   const db = useRef<FacilityDb | null>(null);
-  const { saveError, save, lastSaved } = useAutosave(onSaved);
+  const { saveError, save, lastSaved, stored, markLoaded } = useAutosave(onSaved);
   const textSave = useTextSaveTimer();
 
   useEffect(() => {
@@ -230,7 +252,7 @@ export function useFacilityRound(
       opened = loaded.db;
       db.current = loaded.db;
       latest.current = loaded.round;
-      lastSaved.current = loaded.round;
+      markLoaded(loaded.round);
       setRound(loaded.round);
       setStatus('ready');
     });
@@ -244,7 +266,7 @@ export function useFacilityRound(
       // Close only after the saves already queued have been written.
       void pendingSaves.then(() => opened?.close());
     };
-  }, [factory, id, lastSaved, save, textSave]);
+  }, [factory, id, markLoaded, save, textSave]);
 
   const { change, changeText } = useRoundChanges({ latestRef: latest, dbRef: db, setRound, save, textSave, textSaveDelay });
 
@@ -267,5 +289,6 @@ export function useFacilityRound(
   const { storePhotos, ...photos } = useRoundPhotos({ roundId: id, ready: status === 'ready', dbRef: db, latestRef: latest, change, enqueue });
   const roundImport = useRoundImport({ latestRef: latest, change, storePhotos });
 
-  return { status, round, saveError, ...actions, ...photos, ...roundImport, saveNow };
+  const saveState = saveStateOf(round, stored, saveError);
+  return { status, round, saveError, saveState, ...actions, ...photos, ...roundImport, saveNow };
 }

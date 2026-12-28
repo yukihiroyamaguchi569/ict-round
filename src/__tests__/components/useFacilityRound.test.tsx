@@ -119,6 +119,35 @@ describe('useFacilityRound', () => {
     expect(onSaved.mock.calls[0][0]).toMatchObject({ id: 'r1', marks: { '3東': { a: 'ok' } } });
   });
 
+  it('is not saved while a newer change is still unwritten, and is once a photo reference is stored', async () => {
+    const factory = new IDBFactory();
+    await seed(factory, round());
+    const states: string[] = [];
+    const onSaved = vi.fn();
+    const { result } = renderHook(() => {
+      const hook = useFacilityRound('r1', { factory, onSaved });
+      if (hook.round) states.push(`${Object.keys(hook.round.marks['3東'] ?? {}).length}:${hook.saveState}`);
+      return hook;
+    });
+    await waitFor(() => expect(result.current.saveState).toBe('unchanged'));
+    act(() => {
+      result.current.mark('3東', 'a', 'ok');
+    });
+    act(() => {
+      result.current.mark('3東', 'b', 'ng');
+    });
+    await waitFor(() => expect(result.current.saveState).toBe('saved'));
+    expect(onSaved).toHaveBeenCalledTimes(2);
+    expect(states).not.toContain('1:saved');
+
+    const photo = { id: 'p1', dataUrl: 'data:image/jpeg;base64,AA', comment: '', timestamp: '', width: 1, height: 1 };
+    await act(async () => {
+      await result.current.addPhoto('3東', 'b', photo);
+    });
+    await waitFor(() => expect(result.current.saveState).toBe('saved'));
+    expect(await stored(factory)).toMatchObject({ photos: [{ id: 'p1' }] });
+  });
+
   it('keeps the last state when marks change quickly one after another', async () => {
     const factory = new IDBFactory();
     await seed(factory, round());
