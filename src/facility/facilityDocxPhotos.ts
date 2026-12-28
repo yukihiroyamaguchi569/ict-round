@@ -142,8 +142,8 @@ export function fitsPage(height: number, { usedH, reserveH = RESERVE_H }: PageSt
 export function countPhotosBeside(entries: PhotoEntry[], tableH: number, start: PageStart): number {
   if (!fitsPage(tableH, start)) return 0;
   let count = 0;
-  while (count < entries.length && fitsPage(estimatePhotosBesideHeight(entries.slice(0, count + BESIDE_COLS)), start)) count += BESIDE_COLS;
-  return Math.min(count, entries.length);
+  while (count < entries.length && fitsPage(estimatePhotosBesideHeight(entries.slice(0, count + 1)), start)) count += 1;
+  return count;
 }
 
 const NONE = { style: BorderStyle.NONE, size: 0, color: 'auto' };

@@ -219,6 +219,12 @@ describe('countPhotosBeside', () => {
     expect(countPhotosBeside(entries(4), limit + 1, { usedH: 2112 })).toBe(0);
   });
 
+  it('段の 2 枚目だけが高くて入らないなら、1 枚目までを右に置く', () => {
+    const tall = entry({ comment: 'あ'.repeat(200) });
+    expect(countPhotosBeside([...entries(3), tall], 0, { usedH: 2112 })).toBe(3);
+    expect(countPhotosBeside([entry(), tall], 0, { usedH: 5000 })).toBe(1);
+  });
+
   it('1 段も入らないほど長いコメントなら 0', () => {
     expect(countPhotosBeside(entries(2, { comment: 'あ'.repeat(1000) }), 0, { usedH: 2112 })).toBe(0);
   });
