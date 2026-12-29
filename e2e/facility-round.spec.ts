@@ -156,7 +156,7 @@ test('× を付けていない部署でも部署の写真を撮れ、再読み�
   await expect(marks.getByRole('button', { name: '○' })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('× の項目に写真を付けると、再読み込みして開き直しても残り、削除で消える', async ({ page }) => {
+test('× の項目に写真を付けると、再読み込みして開き直しても残り、直せて、削除で消える', async ({ page }) => {
   await page.goto('/facility.html');
   await openFacilitySettings(page);
   await page.locator('input[type="file"]').setInputFiles(TEMPLATE);
@@ -192,6 +192,24 @@ test('× の項目に写真を付けると、再読み込みして開き直し�
   await page.getByRole('button', { name: /^3東/ }).click();
   await expect(photos.getByText('ドアノブに汚れ')).toBeVisible();
   await expect(photos.locator('img')).toHaveAttribute('src', /^data:image\//);
+
+  // Correcting: another photo and comment, still there after reloading.
+  const before = await photos.locator('img').getAttribute('src');
+  await photos.getByRole('button', { name: '写真 1 を直す（ドアノブに汚れ）' }).click();
+  await page.locator('input[type="file"]:not([capture])').setInputFiles('public/sample/item-2.jpg');
+  await expect(page.getByAltText('今の写真')).not.toHaveAttribute('src', before ?? '');
+  await page.getByLabel('コメント').fill('手すりに汚れ');
+  await page.getByRole('button', { name: '保存する' }).click();
+  await expect(photos.getByText('手すりに汚れ')).toBeVisible();
+  await page.getByRole('button', { name: '部署の一覧へ戻る' }).click();
+  await page.getByRole('button', { name: 'ホームへ戻る' }).click();
+  await expect(page.getByRole('region', { name: 'この端末のラウンド' })).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: '2026/11/20 14:30 環境整備 を開く' }).click();
+  await page.getByRole('button', { name: /^3東/ }).click();
+  await expect(photos.getByText('手すりに汚れ')).toBeVisible();
+  await expect(photos.locator('img')).toHaveCount(1);
+  await expect(photos.locator('img')).not.toHaveAttribute('src', before ?? '');
 
   await photos.getByRole('button', { name: '写真 1 を削除' }).click();
   await page.getByRole('dialog').getByRole('button', { name: '削除する' }).click();

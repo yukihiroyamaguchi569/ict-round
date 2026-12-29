@@ -23,6 +23,26 @@ function takeAttempt(pending: PendingAttempt, method: PhotoSource): TrackOutcome
   return trackEvent;
 }
 
+/** Opens an attempt of this input and records it. */
+function openAttempt(pending: PendingAttempt, method: PhotoSource) {
+  trackEvent('photo_add_attempt', { method });
+  pending.current = method;
+}
+
+/** Shrinks a picked file; `reading` is true meanwhile. */
+function useImageReader() {
+  const [reading, setReading] = useState(false);
+  const readImage = async (file: File) => {
+    setReading(true);
+    try {
+      return await compressImage(file);
+    } finally {
+      setReading(false);
+    }
+  };
+  return { reading, readImage };
+}
+
 const REJECT_MESSAGES = {
   too_large: 'ファイルサイズは10MB以下にしてください',
   compress_error: 'ファイルの読み込みに失敗しました',
@@ -55,11 +75,22 @@ function useCancelTracking(ref: React.RefObject<HTMLInputElement | null>, method
   }, [ref, method, pending]);
 }
 
-/** The photo being added: picking and shrinking the image, the comment, and handing the finished Photo to onAdd. */
-export function usePhotoDraft(onAdd: (photo: Photo) => void) {
-  const [photoDataUrl, setPhotoDataUrl] = useState('');
+/** A photo already added, being corrected. */
+export interface EditedPhoto {
+  /** Empty when the image could not be read. */
+  dataUrl: string;
+  comment: string;
+}
+
+/**
+ * The photo being added: picking and shrinking the image, the comment, and handing the finished Photo to onAdd.
+ * With `editing` it starts from that photo, can be submitted without picking another, and sends no photo_add events.
+ */
+export function usePhotoDraft(onAdd: (photo: Photo) => void, editing?: EditedPhoto) {
+  const [photoDataUrl, setPhotoDataUrl] = useState(editing?.dataUrl ?? '');
   const [photoSize, setPhotoSize] = useState<ImageSize | null>(null);
-  const [comment, setComment] = useState('');
+  const [comment, setComment] = useState(editing?.comment ?? '');
+  const { reading, readImage } = useImageReader();
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const pendingAttempt = useRef<PhotoSource | null>(null);
@@ -67,8 +98,8 @@ export function usePhotoDraft(onAdd: (photo: Photo) => void) {
   useCancelTracking(galleryInputRef, 'gallery', pendingAttempt);
 
   const pickPhoto = (method: PhotoSource) => {
-    trackEvent('photo_add_attempt', { method });
-    pendingAttempt.current = method;
+    // Without an open attempt, no outcome is sent either.
+    if (!editing) openAttempt(pendingAttempt, method);
     (method === 'camera' ? cameraInputRef : galleryInputRef).current?.click();
   };
 
@@ -84,7 +115,7 @@ export function usePhotoDraft(onAdd: (photo: Photo) => void) {
     }
     let image: Awaited<ReturnType<typeof compressImage>>;
     try {
-      image = await compressImage(file);
+      image = await readImage(file);
     } catch {
       rejectFile(input, trackOutcome, { method, reason: 'compress_error' });
       return;
@@ -101,14 +132,19 @@ export function usePhotoDraft(onAdd: (photo: Photo) => void) {
     if (galleryInputRef.current) { galleryInputRef.current.value = ''; }
   };
 
+  // While a picked file is being shrunk, submitting an edited photo would leave it out.
+  const canSubmit = editing ? !reading : photoDataUrl !== '';
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!photoDataUrl) return;
+    if (!canSubmit) return;
     onAdd(buildPhoto({ dataUrl: photoDataUrl, comment, size: photoSize }, newLocalId(), new Date()));
   };
 
   return {
     photoDataUrl,
+    reading,
+    canSubmit,
     comment,
     setComment,
     cameraInputRef,

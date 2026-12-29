@@ -186,6 +186,23 @@ export function removePhotoRef(round: FacilityRound, photoId: string): FacilityR
   return { ...round, photos: round.photos.filter((p) => p.id !== photoId) };
 }
 
+/**
+ * Corrects a photo in its place; the same round when there is no such photo or nothing differs.
+ * The id stays, so importing the same record again does not bring the earlier photo back.
+ */
+export function updatePhotoRef(
+  round: FacilityRound,
+  photoId: string,
+  patch: Partial<Pick<RoundPhotoRef, 'comment' | 'takenAt' | 'width' | 'height'>>
+): FacilityRound {
+  const current = round.photos.find((p) => p.id === photoId);
+  if (!current) return round;
+  const next = { ...current, ...patch };
+  const keys = ['comment', 'takenAt', 'width', 'height'] as const;
+  if (keys.every((key) => next[key] === current[key])) return round;
+  return { ...round, photos: round.photos.map((p) => (p === current ? next : p)) };
+}
+
 /** Marked cells out of the applicable items of one department. */
 export function departmentProgress(round: FacilityRound, departmentName: string): Progress {
   const items = applicableItems(round, departmentName);

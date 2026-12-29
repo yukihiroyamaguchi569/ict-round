@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { roundProgress, type FacilityRound } from './facilityRound';
+import { roundProgress, type FacilityRound, type RoundPhotoRef } from './facilityRound';
 import type { FacilityMember } from './facilitySettings';
 import { useFacilityRound, type SaveState } from './useFacilityRound';
 import { formatStartedAt } from './dateTimeLocal';
@@ -13,6 +13,7 @@ import ReportCard from './ReportCard';
 import ReportScreen from './ReportScreen';
 import UnsavedLeaveDialog from './UnsavedLeaveDialog';
 import AddPhotoScreen from './AddPhotoScreen';
+import { imageOf } from './useRoundPhotos';
 import type { Photo } from '../types';
 
 interface Props {
@@ -34,7 +35,7 @@ type View = 'list' | 'overall' | 'report' | { department: string };
 export default function RoundInputScreen({ roundId, roster, onBack, onSaved }: Props) {
   const { status, round, saveError, saveState, saveNow, ...actions } = useFacilityRound(roundId, { onSaved });
   const [view, setView] = useState<View>('list');
-  const { photoFor, openPhoto, closePhoto, photoModal, setPhotoModal } = usePhotoViews();
+  const { photoFor, openPhoto, editPhoto, closePhoto, photoModal, setPhotoModal } = usePhotoViews();
   const [leaving, setLeaving] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const listHeading = useRef<HTMLHeadingElement>(null);
@@ -60,10 +61,7 @@ export default function RoundInputScreen({ roundId, roster, onBack, onSaved }: P
 
   if (status !== 'ready' || !round) return <RoundNotReady loading={status === 'loading'} onBack={onBack} />;
 
-  if (photoFor) {
-    const add = (photo: Photo) => actions.addPhoto(photoFor.department, photoFor.itemId, photo);
-    return <AddPhotoScreen round={round} {...photoFor} onAdd={add} onDone={closePhoto} />;
-  }
+  if (photoFor) return <PhotoView photoFor={photoFor} round={round} actions={actions} onDone={closePhoto} />;
 
   const progress = roundProgress(round);
   const subtitle = `${formatStartedAt(round.startedAt)} ${round.themeName}（記入済み ${progress.marked} / ${progress.total}）`;
@@ -90,7 +88,7 @@ export default function RoundInputScreen({ roundId, roster, onBack, onSaved }: P
           {view === 'list' ? (
             <ListView round={round} heading={listHeading} onOpen={setView} />
           ) : (
-            <OpenView view={view} round={round} roster={roster} actions={actions} onAddPhoto={openPhoto} onModalChange={setPhotoModal} onOpen={(department) => setView({ department })} />
+            <OpenView view={view} round={round} roster={roster} actions={actions} onAddPhoto={openPhoto} onEditPhoto={editPhoto} onModalChange={setPhotoModal} onOpen={(department) => setView({ department })} />
           )}
         </div>
       </div>
@@ -127,10 +125,12 @@ interface PhotoFor {
   department: string;
   /** None for a photo of the department itself. */
   itemId?: string;
+  /** The photo being corrected; none when adding one. */
+  edited?: RoundPhotoRef;
 }
 
 /**
- * What the department's photos put over the screen: the add-photo screen (the item it is for, and the way back
+ * What the department's photos put over the screen: the add-photo screen (the item it is for, the photo it corrects, and the way back
  * to where the department was scrolled), and whether the photo delete confirmation is open.
  */
 function usePhotoViews() {
@@ -145,11 +145,13 @@ function usePhotoViews() {
     scrollBack.current = null;
   }, [photoFor]);
 
-  const openPhoto = (department: string, itemId?: string) => {
+  const open = (target: PhotoFor) => {
     scrollBack.current = window.scrollY;
-    setPhotoFor({ department, itemId });
+    setPhotoFor(target);
   };
-  return { photoFor, openPhoto, closePhoto: () => setPhotoFor(null), photoModal, setPhotoModal };
+  const openPhoto = (department: string, itemId?: string) => open({ department, itemId });
+  const editPhoto = (edited: RoundPhotoRef) => open({ department: edited.department, itemId: edited.itemId, edited });
+  return { photoFor, openPhoto, editPhoto, closePhoto: () => setPhotoFor(null), photoModal, setPhotoModal };
 }
 
 interface ListViewProps {
@@ -174,18 +176,33 @@ function ListView({ round, heading, onOpen }: ListViewProps) {
 
 type RoundInputActions = Omit<ReturnType<typeof useFacilityRound>, 'status' | 'round' | 'saveError' | 'saveState' | 'saveNow'>;
 
+interface PhotoViewProps {
+  photoFor: PhotoFor;
+  round: FacilityRound;
+  actions: RoundInputActions;
+  onDone: () => void;
+}
+
+/** The add-photo screen, adding a photo or correcting one. */
+function PhotoView({ photoFor: { department, itemId, edited }, round, actions, onDone }: PhotoViewProps) {
+  const editing = edited && { dataUrl: imageOf(actions.photoData, edited.id) ?? '', comment: edited.comment };
+  const store = (photo: Photo) => (edited ? actions.updatePhoto(edited.id, photo) : actions.addPhoto(department, itemId, photo));
+  return <AddPhotoScreen round={round} department={department} itemId={itemId} editing={editing} onAdd={store} onDone={onDone} />;
+}
+
 interface OpenViewProps {
   view: Exclude<View, 'list'>;
   round: FacilityRound;
   roster: FacilityMember[] | null;
   actions: RoundInputActions;
   onAddPhoto: (department: string, itemId?: string) => void;
+  onEditPhoto: (photo: RoundPhotoRef) => void;
   onModalChange: (open: boolean) => void;
   onOpen: (department: string) => void;
 }
 
 /** The overall screen, the report or one department, opened from the list. */
-function OpenView({ view, round, roster, actions, onAddPhoto, onModalChange, onOpen }: OpenViewProps) {
+function OpenView({ view, round, roster, actions, onAddPhoto, onEditPhoto, onModalChange, onOpen }: OpenViewProps) {
   if (view === 'report') {
     return (
       <ReportScreen
@@ -210,6 +227,7 @@ function OpenView({ view, round, roster, actions, onAddPhoto, onModalChange, onO
       onOpen={onOpen}
       photoData={actions.photoData}
       onAddPhoto={(itemId) => onAddPhoto(view.department, itemId)}
+      onEditPhoto={onEditPhoto}
       onModalChange={onModalChange}
       onDeletePhoto={(photoId) => void actions.removePhoto(photoId)}
     />

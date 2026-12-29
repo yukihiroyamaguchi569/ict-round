@@ -1,5 +1,6 @@
 import type { RoundPhotoRef } from './facilityRound';
 import { formatStartedAt } from './dateTimeLocal';
+import { imageOf } from './useRoundPhotos';
 
 interface Props {
   /** What the photos are of (an item's text, or the department), for the list's accessible name. */
@@ -10,20 +11,32 @@ interface Props {
   /** Shows the "add photo" button; given for a cell marked ×, and for the department's own photos. */
   onAdd?: () => void;
   addLabel?: string;
+  /** Opens the screen to correct the photo. */
+  onEdit: (photo: RoundPhotoRef) => void;
   onDelete: (photo: RoundPhotoRef) => void;
 }
 
-/** The "add photo" button of an × cell (or of the department) and the photos already there, each with its comment and a delete button. */
-export default function ItemPhotos({ itemText, photos, photoData, onAdd, addLabel = '写真を追加', onDelete }: Props) {
+/** The "add photo" button of an × cell (or of the department) and the photos already there, each pressed to correct it, with a delete button. */
+export default function ItemPhotos({ itemText, photos, photoData, onAdd, addLabel = '写真を追加', onEdit, onDelete }: Props) {
   return (
     <div className="mt-3 space-y-3">
       {photos.length > 0 && (
         <ul aria-label={`${itemText} の写真`} className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {photos.map((photo, index) => (
             <li key={photo.id} className="rounded-xl border border-line overflow-hidden bg-base">
-              <PhotoImage dataUrl={imageOf(photoData, photo.id)} />
+              <button
+                type="button"
+                onClick={() => onEdit(photo)}
+                // The image being replaced has to be known first.
+                disabled={photoData === null}
+                aria-label={editLabel(index + 1, photo.comment)}
+                className="relative block w-full text-left hover:opacity-80 transition-opacity"
+              >
+                <PhotoImage dataUrl={imageOf(photoData, photo.id)} />
+                <span className="absolute top-2 right-2 rounded-full bg-surface border border-line px-2.5 py-1 text-xs font-bold text-primary">直す</span>
+                {photo.comment && <span className="block px-3 pt-2 text-sm text-text leading-relaxed break-words">{photo.comment}</span>}
+              </button>
               <div className="px-3 py-2 space-y-1">
-                {photo.comment && <p className="text-sm text-text leading-relaxed break-words">{photo.comment}</p>}
                 <p className="text-[11px] text-text-faint">{formatStartedAt(photo.takenAt)}</p>
                 <button
                   type="button"
@@ -47,19 +60,19 @@ export default function ItemPhotos({ itemText, photos, photoData, onAdd, addLabe
   );
 }
 
-/** The photo's image; null while the images are being read, undefined when it could not be read. */
-function imageOf(photoData: Record<string, string> | null, id: string): string | null | undefined {
-  if (photoData === null) return null;
-  return Object.hasOwn(photoData, id) ? photoData[id] : undefined;
+/** The accessible name replaces the button's content, so it carries the comment too. */
+function editLabel(number: number, comment: string): string {
+  const label = `写真 ${number} を直す`;
+  return comment ? `${label}（${comment}）` : label;
 }
 
 /** The image; a frame saying so when it could not be read (undefined), or while it is being read (null). */
 function PhotoImage({ dataUrl }: { dataUrl: string | null | undefined }) {
   if (dataUrl) return <img src={dataUrl} alt="" className="w-full h-28 object-cover" />;
   return (
-    <div className="w-full h-28 flex items-center justify-center bg-base-deep px-2 text-center text-xs text-text-muted">
+    <span className="w-full h-28 flex items-center justify-center bg-base-deep px-2 text-center text-xs text-text-muted">
       {dataUrl === null ? '読み込み中...' : '写真を読めませんでした'}
-    </div>
+    </span>
   );
 }
 

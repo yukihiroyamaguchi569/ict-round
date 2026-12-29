@@ -5,7 +5,7 @@ import { buildFacilityDocxBlob } from '../../facility/facilityDocx';
 import { embedFacilityRoundExport } from '../../facility/facilityReportFile';
 import { facilityReportFileName, useFacilityReportFile } from '../../facility/useFacilityReportFile';
 import { trackEvent } from '../../analytics';
-import type { FacilityRound } from '../../facility/facilityRound';
+import { updatePhotoRef, type FacilityRound } from '../../facility/facilityRound';
 
 vi.mock('file-saver', () => ({ saveAs: vi.fn() }));
 vi.mock('../../analytics', () => ({ trackEvent: vi.fn() }));
@@ -118,6 +118,24 @@ describe('useFacilityReportFile building', () => {
     await act(async () => finish(new Blob(['docx'])));
     await waitFor(() => expect(result.current.shareFile).not.toBeNull());
     expect(vi.mocked(embedFacilityRoundExport).mock.calls.at(-1)?.[1].round).toBe(second);
+  });
+
+  it('builds again with the replaced image and the corrected comment of a photo', async () => {
+    const first = round();
+    const { result, rerender } = renderHook(({ r, photos }) => useFacilityReportFile(r, photos), {
+      initialProps: { r: first, photos: PHOTOS },
+    });
+    await waitFor(() => expect(result.current.shareFile).not.toBeNull());
+
+    const second = updatePhotoRef(first, 'p1', { comment: '直した' });
+    const replaced = { p1: 'data:image/jpeg;base64,BBBB' };
+    rerender({ r: second, photos: replaced });
+    expect(result.current.shareFile).toBeNull();
+    await waitFor(() => expect(result.current.shareFile).not.toBeNull());
+    expect(buildFacilityDocxBlob).toHaveBeenLastCalledWith(second, replaced);
+    const exported = vi.mocked(embedFacilityRoundExport).mock.calls.at(-1)?.[1];
+    expect(exported?.round.photos[0].comment).toBe('直した');
+    expect(exported?.photos).toEqual([{ id: 'p1', dataUrl: replaced.p1 }]);
   });
 
   it('reports a build failure and leaves no file to share', async () => {

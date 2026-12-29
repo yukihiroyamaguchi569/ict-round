@@ -1,25 +1,27 @@
 import { useTheme } from '../ThemeContext';
 import type { Photo, ChecklistCategory } from '../types';
 import { findItemById } from '../checklistData';
-import { usePhotoDraft, type PhotoSource } from '../usePhotoDraft';
+import { usePhotoDraft, type EditedPhoto, type PhotoSource } from '../usePhotoDraft';
 
 interface Props {
   linkedItemId?: string;
   categories: ChecklistCategory[];
+  /** Given to correct a photo already added instead of adding one; onAdd then gets the corrected photo. */
+  editing?: EditedPhoto;
   onAdd: (photo: Photo) => void;
   onCancel: () => void;
 }
 
-export default function PhotoForm({ linkedItemId, categories, onAdd, onCancel }: Props) {
+export default function PhotoForm({ linkedItemId, categories, editing, onAdd, onCancel }: Props) {
   const { theme } = useTheme();
-  const { photoDataUrl, comment, setComment, cameraInputRef, galleryInputRef, pickPhoto, handlePhoto, clearPhoto, handleSubmit } =
-    usePhotoDraft(onAdd);
+  const { photoDataUrl, reading, canSubmit, comment, setComment, cameraInputRef, galleryInputRef, pickPhoto, handlePhoto, clearPhoto, handleSubmit } =
+    usePhotoDraft(onAdd, editing);
 
   const linkedItem = linkedItemId ? findItemById(categories, linkedItemId) : undefined;
 
   return (
     <div className="min-h-screen bg-base">
-      <PhotoFormHeader backLabel={theme.backLabel} onCancel={onCancel} />
+      <PhotoFormHeader title={editing ? '写真を直す' : '写真を追加'} backLabel={theme.backLabel} onCancel={onCancel} />
 
       <form onSubmit={handleSubmit} className="animate-page px-5 py-5 space-y-4">
         {linkedItem && <LinkedItemCard description={linkedItem.description} />}
@@ -27,7 +29,8 @@ export default function PhotoForm({ linkedItemId, categories, onAdd, onCancel }:
         {/* Photo */}
         <div className="card p-4">
           <label className="block text-sm font-bold text-text-muted mb-2">写真</label>
-          {photoDataUrl ? (
+          {editing && <ReplaceablePhoto dataUrl={photoDataUrl} reading={reading} onPick={pickPhoto} />}
+          {!editing && (photoDataUrl ? (
             <div className="relative animate-pop">
               <img src={photoDataUrl} alt="撮影済み" className="w-full rounded-t max-h-60 object-cover" />
               <button
@@ -48,7 +51,7 @@ export default function PhotoForm({ linkedItemId, categories, onAdd, onCancel }:
             </div>
           ) : (
             <PhotoSourceButtons onPick={pickPhoto} />
-          )}
+          ))}
           <PhotoFileInputs cameraRef={cameraInputRef} galleryRef={galleryInputRef} onSelect={handlePhoto} />
         </div>
 
@@ -56,17 +59,17 @@ export default function PhotoForm({ linkedItemId, categories, onAdd, onCancel }:
 
         <button
           type="submit"
-          disabled={!photoDataUrl}
+          disabled={!canSubmit}
           className="btn-primary w-full py-4 text-base font-bold"
         >
-          追加する
+          {editing ? '保存する' : '追加する'}
         </button>
       </form>
     </div>
   );
 }
 
-function PhotoFormHeader({ backLabel, onCancel }: { backLabel: string; onCancel: () => void }) {
+function PhotoFormHeader({ title, backLabel, onCancel }: { title: string; backLabel: string; onCancel: () => void }) {
   return (
     <div className="sticky top-0 z-10 bg-surface/90 backdrop-blur-lg border-b border-line px-5 py-3.5 flex items-center justify-between">
       <button
@@ -79,7 +82,7 @@ function PhotoFormHeader({ backLabel, onCancel }: { backLabel: string; onCancel:
         </svg>
         {backLabel}
       </button>
-      <h2 className="text-sm font-bold text-text">写真を追加</h2>
+      <h2 className="text-sm font-bold text-text">{title}</h2>
       <div className="w-14" />
     </div>
   );
@@ -98,6 +101,24 @@ function LinkedItemCard({ description }: { description: string }) {
         <p className="text-xs text-text font-medium leading-tight mt-0.5 line-clamp-2">{description}</p>
       </div>
     </div>
+  );
+}
+
+/** The photo being corrected, with the buttons to replace it. */
+function ReplaceablePhoto({ dataUrl, reading, onPick }: { dataUrl: string; reading: boolean; onPick: (method: PhotoSource) => void }) {
+  return (
+    <>
+      {dataUrl ? (
+        <img src={dataUrl} alt="今の写真" className="w-full rounded-t max-h-60 object-cover" />
+      ) : (
+        <p className="rounded-t bg-base-deep py-10 text-center text-sm text-text-muted">写真を読めませんでした</p>
+      )}
+      <p className="text-sm text-text-muted mt-3 mb-2">{reading ? '読み込み中...' : '差し替えるときは、下から選んでください。'}</p>
+      {/* One picked file at a time */}
+      <div inert={reading}>
+        <PhotoSourceButtons onPick={onPick} />
+      </div>
+    </>
   );
 }
 
