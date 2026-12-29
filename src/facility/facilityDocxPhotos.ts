@@ -1,7 +1,7 @@
 import {
   AlignmentType, BorderStyle, ImageRun, LineRuleType, Paragraph, Table, TableCell, TableLayoutType, TableRow, TextRun, WidthType,
 } from 'docx';
-import { base64ToUint8Array, type DocxColors, type PhotoEntry } from '../docx';
+import { base64ToUint8Array, fitContain, type DocxColors, type PhotoEntry } from '../docx';
 import { groupRuns, isApplicable, type FacilityRound } from './facilityRound';
 import {
   BESIDE_TABLE_W, FACILITY_CONTENT_H, FACILITY_CONTENT_W, MARK_SIZE, TABLE_TEXT_SIZE, exactLine, type MarkTableColumns,
@@ -26,8 +26,31 @@ const MEMBERS_LINE = 300;
 const MEMBERS_SPACING = 60;
 /** Border of a table row. */
 const ROW_BORDER = 15;
+/** Left and right margin of a cell when the table sets none (Word's own). */
+const DEFAULT_CELL_MARGIN = 108;
+
+/** Photos below the mark table (buildPhotoTables): three columns, text lines as high as their font makes them. */
+const BELOW_COLS = 3;
+const BELOW_LABEL_SIZE = 16;
+const BELOW_COMMENT_SIZE = 20;
+/** Line height over font size with a tall fallback font (2 as drawn). */
+const FREE_LINE_RATIO = 2.1;
+const BELOW_PARAGRAPH_SPACING = 40;
+/** What the line of an inline image takes below the image. */
+const IMAGE_DESCENT = 45;
+/** The empty paragraph after each row of photos. */
+const BELOW_ROW_GAP = 325;
+
 /** Kept free at the bottom of the page (about 1 cm): the section break's paragraph and what the estimates miss. */
 const RESERVE_H = 600;
+/** The same under a block that goes on after another's photos: no section break follows it. */
+export const CONTINUED_RESERVE_H = 300;
+
+/** Where a block starts on its page: the height used above it, and the height kept free at the bottom (RESERVE_H when absent). */
+export interface PageStart {
+  usedH: number;
+  reserveH?: number;
+}
 
 /** Lines `text` takes in `width` twips, estimated on the high side: one character per line is lost to line-breaking rules. */
 export function estimateLines(text: string, size: number, width: number): number {
@@ -46,7 +69,7 @@ export function estimateHeaderHeight(title: string, members: string[]): number {
 /** Estimated height of one mark table of all the round's departments, drawn with `columns`. */
 export function estimateMarkTableHeight({ departments, items }: FacilityRound, columns: MarkTableColumns): number {
   const lineH = exactLine(TABLE_TEXT_SIZE);
-  const margins = (columns.cellMargin ?? 0) * 2;
+  const margins = (columns.cellMargin ?? DEFAULT_CELL_MARGIN) * 2;
   const linesIn = (text: string, width: number) => estimateLines(text, TABLE_TEXT_SIZE, width - margins);
   const groupLines = Math.max(...groupRuns(departments).map((run) => linesIn(run[0].group, columns.deptW * run.length)));
   const nameLines = Math.max(...departments.map((d) => linesIn(d.name, columns.deptW)));
@@ -64,8 +87,8 @@ function photoSize({ photo }: PhotoEntry): { width: number; height: number } {
   return { width: Math.round(width * scale), height: Math.round(height * scale) };
 }
 
-function photoRows(entries: PhotoEntry[]): PhotoEntry[][] {
-  return Array.from({ length: Math.ceil(entries.length / PHOTO_COLS) }, (_, i) => entries.slice(i * PHOTO_COLS, (i + 1) * PHOTO_COLS));
+function photoRows(entries: PhotoEntry[], cols = PHOTO_COLS): PhotoEntry[][] {
+  return Array.from({ length: Math.ceil(entries.length / cols) }, (_, i) => entries.slice(i * cols, (i + 1) * cols));
 }
 
 function estimatePhotoHeight(entry: PhotoEntry): number {
@@ -74,20 +97,39 @@ function estimatePhotoHeight(entry: PhotoEntry): number {
   return lines * exactLine(PHOTO_TEXT_SIZE) + photoSize(entry).height * TWIPS_PER_PIXEL + PHOTO_CELL_BOTTOM;
 }
 
+/** Estimated height of the photos beside a mark table. */
+export function estimatePhotosBesideHeight(entries: PhotoEntry[]): number {
+  return photoRows(entries).reduce((sum, row) => sum + Math.max(...row.map(estimatePhotoHeight)), 0);
+}
+
+function estimatePhotoBelowHeight({ label, photo }: PhotoEntry): number {
+  const textH = (text: string, size: number) =>
+    estimateLines(text, size, Math.floor(FACILITY_CONTENT_W / BELOW_COLS) - DEFAULT_CELL_MARGIN * 2) * size * 10 * FREE_LINE_RATIO;
+  const imageH = fitContain(photo.width, photo.height).height * TWIPS_PER_PIXEL + IMAGE_DESCENT;
+  const commentH = photo.comment ? textH(photo.comment, BELOW_COMMENT_SIZE) : 0;
+  return textH(label, BELOW_LABEL_SIZE) + imageH + commentH + BELOW_PARAGRAPH_SPACING * 2;
+}
+
+/** Estimated height of the photos below a mark table (buildPhotoTables), with the gap after each row. */
+export function estimatePhotosBelowHeight(entries: PhotoEntry[]): number {
+  return photoRows(entries, BELOW_COLS)
+    .reduce((sum, row) => sum + Math.max(...row.map(estimatePhotoBelowHeight)) + ROW_BORDER + BELOW_ROW_GAP, 0);
+}
+
+/** Whether content of this estimated height fits the rest of the page. */
+export function fitsPage(height: number, { usedH, reserveH = RESERVE_H }: PageStart): boolean {
+  return usedH + height <= FACILITY_CONTENT_H - reserveH;
+}
+
 /**
  * How many of the photos, from the first, go beside the mark table; the rest go below it.
  * 0 when the table itself may not fit the page: inside the outer table its heading rows would not repeat.
  */
-export function countPhotosBeside(entries: PhotoEntry[], tableH: number, headerH: number): number {
-  let left = FACILITY_CONTENT_H - headerH - RESERVE_H;
-  if (tableH > left) return 0;
+export function countPhotosBeside(entries: PhotoEntry[], tableH: number, start: PageStart): number {
+  if (!fitsPage(tableH, start)) return 0;
   let count = 0;
-  for (const row of photoRows(entries)) {
-    left -= Math.max(...row.map(estimatePhotoHeight));
-    if (left < 0) break;
-    count += row.length;
-  }
-  return count;
+  while (count < entries.length && fitsPage(estimatePhotosBesideHeight(entries.slice(0, count + PHOTO_COLS)), start)) count += PHOTO_COLS;
+  return Math.min(count, entries.length);
 }
 
 const NONE = { style: BorderStyle.NONE, size: 0, color: 'auto' };
