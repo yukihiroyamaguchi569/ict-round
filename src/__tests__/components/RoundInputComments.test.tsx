@@ -109,15 +109,15 @@ describe('RoundInputScreen overall', () => {
   it('opens from the card above the departments, which shows whether the comment is written and the member count', async () => {
     const onBack = vi.fn();
     const user = await renderInput({ onBack });
-    const card = screen.getByRole('button', { name: '全体（総評と参加者）' });
+    const card = screen.getByRole('button', { name: '総評・参加者変更' });
     expect(card).toHaveTextContent('総評 未記入・参加者 1 人');
     expect(card.compareDocumentPosition(screen.getByRole('region', { name: '病棟' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
     await user.click(card);
-    expect(screen.getByRole('heading', { name: '全体' })).toHaveFocus();
+    expect(screen.getByRole('heading', { name: '総評・参加者変更' })).toHaveFocus();
     await user.type(screen.getByLabelText('総評'), '全体に良好');
     await user.click(screen.getByRole('button', { name: '部署の一覧へ戻る' }));
-    expect(screen.getByRole('button', { name: '全体（総評と参加者）' })).toHaveTextContent('総評 記入済み・参加者 1 人');
+    expect(screen.getByRole('button', { name: '総評・参加者変更' })).toHaveTextContent('総評 記入済み・参加者 1 人');
     expect(screen.getByRole('heading', { name: '部署の一覧' })).toHaveFocus();
 
     await user.click(screen.getByRole('button', { name: 'ホームへ戻る' }));
@@ -127,12 +127,12 @@ describe('RoundInputScreen overall', () => {
 
   it('counts a comment of only spaces as not written', async () => {
     await renderInput({ record: round({ overallComment: ' \n ' }) });
-    expect(screen.getByRole('button', { name: '全体（総評と参加者）' })).toHaveTextContent('総評 未記入');
+    expect(screen.getByRole('button', { name: '総評・参加者変更' })).toHaveTextContent('総評 未記入');
   });
 
   it('chooses members again from the roster, by role, and saves them in roster order', async () => {
     const user = await renderInput();
-    await user.click(screen.getByRole('button', { name: '全体（総評と参加者）' }));
+    await user.click(screen.getByRole('button', { name: '総評・参加者変更' }));
     const nurses = screen.getByRole('group', { name: '看護師' });
     expect(within(nurses).getByRole('checkbox', { name: '看護 花子' })).toBeChecked();
     expect(within(nurses).getByRole('checkbox', { name: '看護 次郎' })).not.toBeChecked();
@@ -148,7 +148,7 @@ describe('RoundInputScreen overall', () => {
   it('lists a member missing from the roster as chosen, and drops them once unchecked', async () => {
     const gone = { name: '薬剤 一郎', role: '薬剤師' };
     const user = await renderInput({ record: round({ members: [gone, ROSTER[1]] }) });
-    await user.click(screen.getByRole('button', { name: '全体（総評と参加者）' }));
+    await user.click(screen.getByRole('button', { name: '総評・参加者変更' }));
     const pharmacist = within(screen.getByRole('group', { name: '薬剤師' })).getByRole('checkbox', { name: '薬剤 一郎' });
     expect(pharmacist).toBeChecked();
 
@@ -164,14 +164,14 @@ describe('RoundInputScreen overall', () => {
 
   it('lists only the round members when no settings are saved', async () => {
     const user = await renderInput({ roster: null });
-    await user.click(screen.getByRole('button', { name: '全体（総評と参加者）' }));
+    await user.click(screen.getByRole('button', { name: '総評・参加者変更' }));
     expect(screen.getAllByRole('checkbox')).toHaveLength(1);
     expect(screen.getByRole('checkbox', { name: '看護 花子' })).toBeChecked();
   });
 
   it('says so when there is no member to choose from', async () => {
     const user = await renderInput({ record: round({ members: [] }), roster: null });
-    await user.click(screen.getByRole('button', { name: '全体（総評と参加者）' }));
+    await user.click(screen.getByRole('button', { name: '総評・参加者変更' }));
     expect(screen.getByText('施設設定に参加者がいません。')).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
@@ -184,7 +184,7 @@ describe('FacilityApp overall members', () => {
     render(<FacilityApp />);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: '2026/11/20 14:30 環境整備 を開く' }));
-    await user.click(await screen.findByRole('button', { name: '全体（総評と参加者）' }));
+    await user.click(await screen.findByRole('button', { name: '総評・参加者変更' }));
     expect(screen.getByRole('checkbox', { name: '医師 太郎' })).not.toBeChecked();
     expect(screen.getByRole('checkbox', { name: '看護 花子' })).toBeChecked();
   });
