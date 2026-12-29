@@ -235,15 +235,22 @@ export function departmentsByGroup(round: FacilityRound): { group: string; depar
   return [...groups].map(([group, departments]) => ({ group, departments }));
 }
 
+/** Hospitals that pick every group each time are still split into wards and outpatient clinics by this word in the group name. */
+const OUTPATIENT_WORD = '外来';
+
 /**
  * The report's blocks: the departments of the groups visited every time, then those of the groups
- * picked for this round. One block of all departments when either is empty or a department's visit mode is unknown.
+ * picked for this round. When all are of picked groups, those of the outpatient groups (by name) come second instead.
+ * One block of all departments when either is empty or a department's visit mode is unknown.
  */
 export function reportBlocks(round: FacilityRound): FacilityDepartment[][] {
+  const { departments } = round;
   const visits = new Map(round.groups?.map((g) => [g.name, g.visit]));
-  if (round.departments.some((d) => !visits.has(d.group))) return [round.departments];
-  const blocks = (['always', 'select'] as const).map((visit) => round.departments.filter((d) => visits.get(d.group) === visit));
-  return blocks.every((departments) => departments.length > 0) ? blocks : [round.departments];
+  if (departments.some((d) => !visits.has(d.group))) return [departments];
+  const allPicked = departments.every((d) => visits.get(d.group) === 'select');
+  const isSecond = (d: FacilityDepartment) => (allPicked ? d.group.includes(OUTPATIENT_WORD) : visits.get(d.group) === 'select');
+  const blocks = [departments.filter((d) => !isSecond(d)), departments.filter(isSecond)];
+  return blocks.every((block) => block.length > 0) ? blocks : [departments];
 }
 
 /** Consecutive departments of the same group. */
