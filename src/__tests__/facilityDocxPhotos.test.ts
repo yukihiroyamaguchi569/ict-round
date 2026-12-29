@@ -5,7 +5,8 @@ import type { PhotoEntry } from '../docx';
 import { buildFacilityDocxBlob } from '../facility/facilityDocx';
 import { besideColumns, type MarkTableColumns } from '../facility/facilityDocxLayout';
 import {
-  countPhotosBeside, estimateHeaderHeight, estimateLines, estimateMarkTableHeight, estimatePhotosBelowHeight, estimatePhotosBesideHeight, fitsPage,
+  countPhotosBeside, estimateCommentsHeight, estimateHeaderHeight, estimateLines, estimateMarkTableHeight, estimatePhotosBelowHeight,
+  estimatePhotosBesideHeight, fitsPage,
 } from '../facility/facilityDocxPhotos';
 import type { FacilityRound, RoundPhotoRef } from '../facility/facilityRound';
 
@@ -16,6 +17,8 @@ vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }));
 const PIXEL = `data:image/jpeg;base64,${readFileSync(new URL('./fixtures/pixel.jpg', import.meta.url)).toString('base64')}`;
 const FULL_W = 15398;
 const BESIDE_W = 11500;
+/** Eight columns of photos below the mark table. */
+const BELOW_W = 15392;
 
 const wards = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `W${i + 1}`, group: '病棟' }));
 const itemsOf = (n: number, length = 35) =>
@@ -135,22 +138,31 @@ describe('高さの見積もり', () => {
 });
 
 describe('写真の高さの見積もり', () => {
-  // Label line, spacing, image with its descent, border and the gap after the row.
-  const portraitRow = 336 + 80 + 150 * 15 + 45 + 15 + 325;
+  // Label line, image and the cell's bottom margin; the gap comes once after all rows.
+  const portraitRow = 224 + 124 * 15 + 100;
+  const GAP = 160;
 
-  it('下の写真: 3 枚で 1 段。段はいちばん高い写真に合わせる', () => {
+  it('下の写真: 8 枚で 1 段。段はいちばん高い写真に合わせ、別の表との間の段落を足す', () => {
     expect(estimatePhotosBelowHeight([])).toBe(0);
-    expect(estimatePhotosBelowHeight(entries(1))).toBe(portraitRow);
-    expect(estimatePhotosBelowHeight(entries(3))).toBe(portraitRow);
-    expect(estimatePhotosBelowHeight(entries(4))).toBe(portraitRow * 2);
-    expect(estimatePhotosBelowHeight([entry({ width: 4, height: 3 }), entry()])).toBe(portraitRow);
-    expect(estimatePhotosBelowHeight(entries(3, { width: 4, height: 3 }))).toBe(portraitRow - (150 - 113) * 15);
+    expect(estimatePhotosBelowHeight(entries(1))).toBe(portraitRow + GAP);
+    expect(estimatePhotosBelowHeight(entries(8))).toBe(portraitRow + GAP);
+    expect(estimatePhotosBelowHeight(entries(9))).toBe(portraitRow * 2 + GAP);
+    expect(estimatePhotosBelowHeight([entry({ width: 4, height: 3 }), entry()])).toBe(portraitRow + GAP);
+    // 121 x 91
+    expect(estimatePhotosBelowHeight(entries(3, { width: 4, height: 3 }))).toBe(portraitRow - (124 - 91) * 15 + GAP);
   });
 
-  it('下の写真: コメントの行数だけ高くなり、寸法が無ければ本体と同じ大きさで数える', () => {
-    expect(estimatePhotosBelowHeight(entries(1, { comment: '短い' }))).toBe(portraitRow + 420);
-    expect(estimatePhotosBelowHeight(entries(1, { comment: 'あ'.repeat(30) }))).toBe(portraitRow + 840);
-    expect(estimatePhotosBelowHeight(entries(1, { width: undefined, height: undefined }))).toBe(portraitRow - (150 - 111) * 15);
+  it('下の写真: コメントの行数だけ高くなる', () => {
+    expect(estimatePhotosBelowHeight(entries(1, { comment: '短い' }))).toBe(portraitRow + 224 + GAP);
+    expect(estimatePhotosBelowHeight(entries(1, { comment: 'あ'.repeat(12) }))).toBe(portraitRow + 448 + GAP);
+  });
+
+  it('コメントと総評: 見出しと行数で数え、部署のコメントが無ければその見出しも数えない', () => {
+    const heading = 240 + 336 + 120;
+    expect(estimateCommentsHeight([], '')).toBe(heading + 380);
+    expect(estimateCommentsHeight([], '1\n2\n3')).toBe(heading + 980);
+    expect(estimateCommentsHeight([], 'あ'.repeat(100))).toBe(heading + 680);
+    expect(estimateCommentsHeight(['・A:良好', '・B:良好'], '')).toBe(heading * 2 + 380 * 3);
   });
 
   it('右の写真: 2 枚で 1 段', () => {
@@ -207,6 +219,12 @@ describe('countPhotosBeside', () => {
     expect(countPhotosBeside(entries(4), limit + 1, { usedH: 2112 })).toBe(0);
   });
 
+  it('段の 2 枚目だけが高くて入らないなら、1 枚目までを右に置く', () => {
+    const tall = entry({ comment: 'あ'.repeat(200) });
+    expect(countPhotosBeside([...entries(3), tall], 0, { usedH: 2112 })).toBe(3);
+    expect(countPhotosBeside([entry(), tall], 0, { usedH: 5000 })).toBe(1);
+  });
+
   it('1 段も入らないほど長いコメントなら 0', () => {
     expect(countPhotosBeside(entries(2, { comment: 'あ'.repeat(1000) }), 0, { usedH: 2112 })).toBe(0);
   });
@@ -223,12 +241,12 @@ describe('表の右の写真', () => {
     expect(imageCount(outer.xml)).toBe(4);
   });
 
-  it('入りきらない写真は、続きの順で下の 3 列の表へ。抜けも重複も無い', async () => {
+  it('入りきらない写真は、続きの順で下の 8 列の表へ。抜けも重複も無い', async () => {
     const xml = await documentXml(round({ photos: photosOf(9) }));
     const [outer, ...below] = topTables(xml);
     expect(photoTexts(outer.xml)).toEqual(['写真1', '写真2', '写真3', '写真4']);
-    expect(below.map((t) => photoTexts(t.xml))).toEqual([['写真5', '写真6', '写真7'], ['写真8', '写真9']]);
-    expect(below.map((t) => t.width)).toEqual([FULL_W, FULL_W]);
+    expect(below.map((t) => photoTexts(t.xml))).toEqual([['写真5', '写真6', '写真7', '写真8', '写真9']]);
+    expect(below.map((t) => t.width)).toEqual([BELOW_W]);
     expect(imageCount(xml)).toBe(9);
   });
 
@@ -241,7 +259,7 @@ describe('表の右の写真', () => {
     const r = round(patch);
     const xml = await documentXml(r);
     const tables = topTables(xml);
-    expect(tables.map((t) => t.width)).toEqual(tables.map(() => FULL_W));
+    expect(tables.map((t) => t.width)).toEqual([...Array.from({ length: markTables }, () => FULL_W), ...(r.photos.length > 0 ? [BELOW_W] : [])]);
     expect(tables.flatMap(nestedWidths)).toEqual([]);
     expect(tables.slice(0, markTables).flatMap((t) => photoTexts(t.xml))).toEqual([]);
     expect(photoTexts(xml)).toEqual(r.photos.map((p) => p.comment));
@@ -271,6 +289,19 @@ describe('表の右の写真', () => {
     const xml = await documentXml(round({ photos: photosOf(3).map((p, i) => ({ ...p, ...sizes[i] })) }));
     const extents = [...xml.matchAll(/<wp:extent cx="(\d+)" cy="(\d+)"/g)].map(([, cx, cy]) => [Number(cx) / 9525, Number(cy) / 9525]);
     expect(extents).toEqual([[116, 155], [117, 88], [117, 88]]);
+  });
+
+  it('まとまりが 1 つでも、右を減らせば総評まで 1 ページに収まるなら、右を減らして残りを下に置く', async () => {
+    const photos = photosOf(9).map((p) => ({ ...p, comment: '' }));
+    const xml = await documentXml(round({ items: itemsOf(4), departments: wards(4), photos }));
+    // Four beside would fit too, but not with the overall comment below them.
+    expect(topTables(xml).map((t) => imageCount(t.xml))).toEqual([2, 7]);
+  });
+
+  it('下の写真の段は、ページをまたがない', async () => {
+    const below = topTables(await documentXml(round({ photos: photosOf(20) })))[1];
+    expect(below.xml.match(/<w:tr>/g)).toHaveLength(2);
+    expect(below.xml.match(/<w:cantSplit\/>/g)).toHaveLength(2);
   });
 
   it('画像を読めない写真は、部署名とコメントだけを出す', async () => {
@@ -305,12 +336,12 @@ describe('はみ出した写真の下に 2 つ目の表を続ける', () => {
   it('はみ出した写真を次のページの頭から置き、同じページに 2 つ目の表と、残りの高さに入る写真を続ける', async () => {
     const xml = await documentXml(twoBlocks());
     expect(sectionCount(xml)).toBe(1);
-    expect(topTables(xml).map((t) => imageCount(t.xml))).toEqual([4, 3, 2, 2, 3]);
-    expect(topTables(xml).map(nestedWidths)).toEqual([[BESIDE_W, 3728], [], [], [BESIDE_W, 3728], []]);
+    expect(topTables(xml).map((t) => imageCount(t.xml))).toEqual([4, 5, 2, 3]);
+    expect(topTables(xml).map(nestedWidths)).toEqual([[BESIDE_W, 3728], [], [BESIDE_W, 3728], []]);
     expect(pageBreaks(xml)).toBe(1);
     // The break comes right after the first block's outer table, and tables are never adjacent (Word would join them).
     expect(xml.indexOf('<w:pageBreakBefore/>')).toBeGreaterThan(topTables(xml)[0].xml.length);
-    expect(topTables(xml.slice(xml.indexOf('<w:pageBreakBefore/>'))).map((t) => imageCount(t.xml))).toEqual([3, 2, 2, 3]);
+    expect(topTables(xml.slice(xml.indexOf('<w:pageBreakBefore/>'))).map((t) => imageCount(t.xml))).toEqual([5, 2, 3]);
     expect(xml).not.toMatch(/<\/w:tbl><w:tbl>/);
     expect(texts(xml)).toContain('総評');
   });
@@ -336,8 +367,8 @@ describe('はみ出した写真の下に 2 つ目の表を続ける', () => {
   it.each([
     ['1 つ目の写真がすべて表の右に入る', { photos: [...plain(4), ...plain(5, 'C1', '外来写真')] }],
     ['写真が無い', { photos: [] }],
-    ['残りの高さに 2 つ目の表が入らない', { items: [...ITEMS, ...clinicItems(9)] }],
-    ['はみ出した写真が 1 ページを超える', { photos: plain(17) }],
+    ['残りの高さに 2 つ目の表が入らない', { items: [...ITEMS, ...clinicItems(20)] }],
+    ['はみ出した写真が 1 ページを超える', { photos: plain(45) }],
     ['1 つ目の表が 1 ページを超える', { items: [...itemsOf(20).map((i) => ({ ...i, targetGroups: ['病棟'] })), ...clinicItems(2)] }],
     ['1 つ目の表が 2 つに分かれる', { departments: [...wards(17), ...clinics(4)] }],
     ['2 つ目の表が 2 つに分かれる', { departments: [...wards(13), ...clinics(17)], items: [...ITEMS, ...clinicItems(1)] }],
@@ -347,12 +378,31 @@ describe('はみ出した写真の下に 2 つ目の表を続ける', () => {
     expect(pageBreaks(xml)).toBe(0);
   });
 
-  it('右には長いコメントで入らない写真も、下の広い列なら 1 ページ目に収まる見込みなら、2 つ目は新しいページから', async () => {
-    const [a, b, c] = photosOf(3).map((p) => ({ ...p, width: 4, height: 1 }));
-    const photos = [a, b, { ...c, comment: 'あ'.repeat(270) }];
-    const xml = await documentXml(twoBlocks({ photos, items: [{ ...ITEMS[0], text: '短い項目' }, ...clinicItems(2)] }));
-    expect(topTables(xml)).toHaveLength(3);
-    expect(sectionCount(xml)).toBe(2);
+  it('1 つ目の写真が、右と下に分ければ 1 ページ目に収まる見込みなら、2 つ目は新しいページから', async () => {
+    const xml = await documentXml(twoBlocks({ items: [ITEMS[0], ...clinicItems(6)] }));
+    expect(topTables(xml).slice(0, 2).map((t) => imageCount(t.xml))).toEqual([4, 5]);
+    expect([sectionCount(xml), pageBreaks(xml)]).toEqual([2, 0]);
+  });
+
+  it('1 つ目の表の右の枚数は、最後に出す総評の長さに左右されない', async () => {
+    const overallComment = Array.from({ length: 20 }, () => '行').join('\n');
+    const xml = await documentXml(twoBlocks({ items: [ITEMS[0], ...clinicItems(6)], overallComment }));
+    expect(topTables(xml).slice(0, 2).map((t) => imageCount(t.xml))).toEqual([4, 5]);
+  });
+
+  it.each([
+    ['4 行の総評まで収まるなら、右を減らして残りを下に', 4, [4, 5, 2, 3]],
+    ['どう分けても総評が収まらないなら、右に入るだけ', 12, [4, 5, 4, 1]],
+  ])('2 つ目は、%s置く', async (_, lines, expected) => {
+    const overallComment = Array.from({ length: lines }, () => '行').join('\n');
+    const xml = await documentXml(twoBlocks({ overallComment }));
+    expect(topTables(xml).map((t) => imageCount(t.xml))).toEqual(expected);
+  });
+
+  it('部署のコメントも、最後のまとまりの高さに数える', async () => {
+    const departmentComments = Object.fromEntries(wards(13).map(({ name }) => [name, '良好']));
+    const xml = await documentXml(twoBlocks({ departmentComments }));
+    expect(topTables(xml).map((t) => imageCount(t.xml))).toEqual([4, 5, 4, 1]);
   });
 
   it('まとまりが 1 つなら、写真がはみ出しても改ページを足さない', async () => {

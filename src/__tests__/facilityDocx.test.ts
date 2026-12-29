@@ -225,13 +225,12 @@ describe('buildFacilityDocxBlob', () => {
     }
   });
 
-  it('表の下の写真の表は、横向きの本文幅いっぱいに 3 列で広げる', async () => {
+  it('表の下の写真の表は、横向きの本文幅に 8 列で並べる', async () => {
     // 14 departments: too many to narrow the mark table and put the photo beside it.
     const wide = round({ departments: [...round().departments, ...departments(11)] });
     const xml = await documentXml(await buildFacilityDocxBlob(wide, { p1: PIXEL }));
     const photoTable = [...xml.matchAll(/<w:tbl>(.*?)<\/w:tbl>/g)].map(([, t]) => t).at(-1) ?? '';
-    expect(photoTable).toContain('<w:tblW w:type="dxa" w:w="15398"/>');
-    expect([...photoTable.matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].map(([, w]) => Number(w))).toEqual([5133, 5133, 5132]);
+    expect([...photoTable.matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].map(([, w]) => Number(w))).toEqual(Array.from({ length: 8 }, () => 1924));
   });
 
   it('写真は本体のあるものだけ、部署名だけのラベル（項目の文なし）とコメントを付けて表のあとに出す', async () => {
