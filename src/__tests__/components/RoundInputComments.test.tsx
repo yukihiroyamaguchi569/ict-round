@@ -81,27 +81,19 @@ async function goHome(user: ReturnType<typeof userEvent.setup>, onBack: ReturnTy
 }
 
 describe('RoundInputScreen department comment', () => {
-  it('keeps a comment per department and saves them on the way home', async () => {
+  it('has no input for it, and keeps the comments already written when the round is saved again', async () => {
+    const departmentComments = { '3東': '1 行目\n2 行目', 透析室: '問題なし' };
     const onBack = vi.fn();
-    const user = await renderInput({ onBack });
+    const user = await renderInput({ record: round({ departmentComments }), onBack });
     await user.click(screen.getByRole('button', { name: /^3東/ }));
-    await user.type(screen.getByLabelText('この部署のコメント'), '床が汚れている');
-
-    await user.click(screen.getByRole('button', { name: '次の部署: 透析室' }));
-    expect(screen.getByLabelText('この部署のコメント')).toHaveValue('');
-    await user.type(screen.getByLabelText('この部署のコメント'), '問題なし');
-
-    await user.click(screen.getByRole('button', { name: '前の部署: 3東' }));
-    expect(screen.getByLabelText('この部署のコメント')).toHaveValue('床が汚れている');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '○' }));
+    await user.click(screen.getByRole('button', { name: '部署の一覧へ戻る' }));
+    await user.click(screen.getByRole('button', { name: '総評・参加者変更' }));
+    await user.type(screen.getByLabelText('総評'), '全体に良好');
 
     await goHome(user, onBack);
-    expect((await stored()).departmentComments).toEqual({ '3東': '床が汚れている', 透析室: '問題なし' });
-  });
-
-  it('shows a stored comment, with line breaks', async () => {
-    const user = await renderInput({ record: round({ departmentComments: { 透析室: '1 行目\n2 行目' } }) });
-    await user.click(screen.getByRole('button', { name: /^透析室/ }));
-    expect(screen.getByLabelText('この部署のコメント')).toHaveValue('1 行目\n2 行目');
+    expect(await stored()).toMatchObject({ marks: { '3東': { a: 'ok' } }, overallComment: '全体に良好', departmentComments });
   });
 });
 

@@ -12,7 +12,6 @@ import {
   memberChoices,
   removePhotoRef,
   roundProgress,
-  setDepartmentComment,
   setMark,
   setMembers,
   setOverallComment,
@@ -338,14 +337,6 @@ describe('写真の参照', () => {
 });
 
 describe('コメントと参加者', () => {
-  it('部署のコメントを書く。ラウンドに無い部署ならそのまま', () => {
-    const r = round();
-    const next = setDepartmentComment(r, '3階東', '良好');
-    expect(next.departmentComments).toEqual({ '3階東': '良好' });
-    expect(r.departmentComments).toEqual({});
-    expect(setDepartmentComment(r, '検査室', 'x')).toBe(r);
-  });
-
   it('全体のコメントを書く', () => {
     const r = round();
     expect(setOverallComment(r, '全体に良好').overallComment).toBe('全体に良好');
@@ -362,7 +353,7 @@ describe('コメントと参加者', () => {
 
 describe('departmentComment', () => {
   it('部署ごとのコメントを返し、無ければ空文字', () => {
-    const r = setDepartmentComment(round(), '3階東', '良好');
+    const r = { ...round(), departmentComments: { '3階東': '良好' } };
     expect(departmentComment(r, '3階東')).toBe('良好');
     expect(departmentComment(r, '内科外来')).toBe('');
     expect(departmentComment(r, '無い部署')).toBe('');

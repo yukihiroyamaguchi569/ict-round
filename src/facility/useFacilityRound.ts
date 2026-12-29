@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import {
-  setDepartmentComment,
   setMark,
   setMembers,
   setOverallComment,
@@ -204,10 +203,6 @@ function useRoundActions(change: RoundChange, changeText: RoundChange) {
     },
     [change]
   );
-  const writeDepartmentComment = useCallback(
-    (department: string, text: string) => changeText((current) => setDepartmentComment(current, department, text)),
-    [changeText]
-  );
   const writeOverallComment = useCallback(
     (text: string) => changeText((current) => setOverallComment(current, text)),
     [changeText]
@@ -218,7 +213,7 @@ function useRoundActions(change: RoundChange, changeText: RoundChange) {
     },
     [change]
   );
-  return { mark, writeDepartmentComment, writeOverallComment, chooseMembers };
+  return { mark, writeOverallComment, chooseMembers };
 }
 
 /**

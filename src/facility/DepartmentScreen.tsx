@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   applicableItems,
-  departmentComment,
   departmentProgress,
   markOf,
   type FacilityRound,
@@ -11,13 +10,11 @@ import {
 } from './facilityRound';
 import MarkButtons from './MarkButtons';
 import ItemPhotos, { PhotoDeleteDialog } from './ItemPhotos';
-import { TEXTAREA_CLASS } from './optionStyles';
 
 interface Props {
   round: FacilityRound;
   department: string;
   onMark: (itemId: string, mark: Mark) => void;
-  onComment: (text: string) => void;
   /** Opens another department of the round. */
   onOpen: (department: string) => void;
   /** Photo id -> image; null while the images are being read. */
@@ -31,7 +28,7 @@ interface Props {
 
 /** One department: its own photos, its applicable items with ○ / × and the photos of × items, and the way to the previous and next departments. */
 // eslint-disable-next-line max-lines-per-function -- mostly JSX markup of the department's cards; the logic is in facilityRound and the hooks
-export default function DepartmentScreen({ round, department, onMark, onComment, onOpen, photoData, onAddPhoto, onDeletePhoto, onModalChange }: Props) {
+export default function DepartmentScreen({ round, department, onMark, onOpen, photoData, onAddPhoto, onDeletePhoto, onModalChange }: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const [pendingDelete, setPendingDelete] = useState<RoundPhotoRef | null>(null);
   const items = applicableItems(round, department);
@@ -124,16 +121,6 @@ export default function DepartmentScreen({ round, department, onMark, onComment,
             })}
           </ul>
         )}
-
-        <label className="card p-5 block">
-          <span className="block text-sm font-extrabold text-text mb-3">この部署のコメント</span>
-          <textarea
-            value={departmentComment(round, department)}
-            onChange={(e) => onComment(e.target.value)}
-            rows={4}
-            className={TEXTAREA_CLASS}
-          />
-        </label>
 
         <nav aria-label="前後の部署" className="grid grid-cols-2 gap-3">
           {previous && <StepButton label="前の部署" name={previous} onClick={() => onOpen(previous)} />}
